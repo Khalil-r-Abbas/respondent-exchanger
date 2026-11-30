@@ -164,7 +164,6 @@ def questionnaire_builder(request, pk=None):
     return render(request, 'forms_app/questionnaire_builder.html', {
         'form': form,
         'questionnaire': questionnaire,
-        'initial_questions_json': form['questions_json'].value() or '[]',
         'max_questions': 20,
     })
 
