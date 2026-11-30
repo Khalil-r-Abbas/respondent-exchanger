@@ -1,6 +1,7 @@
 import json
 
 from django import forms
+from django.core import signing
 
 from .models import Question, Questionnaire
 
@@ -10,6 +11,84 @@ CHOICE_TYPES = {
     Question.QuestionType.MULTIPLE_CHOICE,
     Question.QuestionType.DROPDOWN,
 }
+
+FORMAT_CADANGAN = 'respondent-exchanger'
+VERSI_CADANGAN = 1
+BATAS_BERKAS_IMPOR = 1024 * 1024
+
+
+class FormulirImporKuesioner(forms.Form):
+    berkas = forms.FileField(
+        label='File kuesioner (.json)', required=False,
+        widget=forms.ClearableFileInput(attrs={'accept': '.json,application/json'}),
+    )
+    data_konfirmasi = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, pengguna, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.salt = f'impor-kuesioner:{pengguna.pk}'
+
+    def clean(self):
+        data = super().clean()
+        token = data.get('data_konfirmasi')
+        berkas = data.get('berkas')
+        if token:
+            try:
+                isi = signing.loads(token, salt=self.salt, max_age=1800)
+            except signing.BadSignature as kesalahan:
+                raise forms.ValidationError('Pratinjau tidak valid atau kedaluwarsa. Unggah file kembali.') from kesalahan
+        else:
+            if not berkas:
+                raise forms.ValidationError('Pilih file JSON yang ingin diimpor.')
+            if not berkas.name.lower().endswith('.json'):
+                raise forms.ValidationError('Gunakan file dengan ekstensi .json.')
+            if berkas.size > BATAS_BERKAS_IMPOR:
+                raise forms.ValidationError('Ukuran file maksimal 1 MB.')
+            try:
+                isi = json.loads(berkas.read(BATAS_BERKAS_IMPOR + 1).decode('utf-8-sig'))
+            except (UnicodeDecodeError, ValueError, RecursionError) as kesalahan:
+                raise forms.ValidationError('File bukan JSON UTF-8 yang valid.') from kesalahan
+
+        if not isinstance(isi, dict) or isi.get('format') != FORMAT_CADANGAN:
+            raise forms.ValidationError('File bukan cadangan kuesioner Respondent Exchanger.')
+        if type(isi.get('version')) is not int or isi['version'] != VERSI_CADANGAN:
+            raise forms.ValidationError('Versi file cadangan belum didukung.')
+        kuesioner = isi.get('questionnaire')
+        if not isinstance(kuesioner, dict):
+            raise forms.ValidationError('Data kuesioner tidak valid.')
+
+        # Periksa tipe sebelum meneruskan data ke validasi builder.
+        tipe_field = {
+            'title': str, 'description': str, 'language': str,
+            'seconds_per_question': int, 'allow_anonymous': bool,
+            'show_respondent_username': bool, 'questions': list,
+        }
+        for nama, tipe in tipe_field.items():
+            if type(kuesioner.get(nama)) is not tipe:
+                raise forms.ValidationError(f'Field {nama} tidak ada atau tipenya tidak sesuai.')
+        for urutan, pertanyaan in enumerate(kuesioner['questions'], start=1):
+            if not isinstance(pertanyaan, dict):
+                raise forms.ValidationError(f'Pertanyaan #{urutan} tidak valid.')
+            for nama, tipe in {
+                'question_type': str, 'text': str, 'is_required': bool,
+                'options': list, 'rating_max': int,
+            }.items():
+                if type(pertanyaan.get(nama)) is not tipe:
+                    raise forms.ValidationError(f'Field {nama} pada pertanyaan #{urutan} tidak valid.')
+            if any(not isinstance(opsi, str) for opsi in pertanyaan['options']):
+                raise forms.ValidationError(f'Opsi pertanyaan #{urutan} harus berupa teks.')
+
+        data_builder = {nama: kuesioner[nama] for nama in tipe_field if nama != 'questions'}
+        data_builder['questions_json'] = json.dumps(kuesioner['questions'])
+        self.formulir_builder = QuestionnaireBuilderForm(data_builder)
+        if not self.formulir_builder.is_valid():
+            pesan = []
+            for nama, daftar_error in self.formulir_builder.errors.items():
+                label = self.formulir_builder.fields[nama].label or nama
+                pesan.extend(f'{label}: {error}' for error in daftar_error)
+            raise forms.ValidationError(pesan)
+        data['isi_cadangan'] = isi
+        return data
 
 
 class QuestionnaireBuilderForm(forms.ModelForm):

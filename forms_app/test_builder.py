@@ -49,8 +49,8 @@ class QuestionnaireBuilderFlowTests(TestCase):
     def test_create_draft_saves_metadata_and_questions(self):
         response = self.client.post(reverse('forms_app:questionnaire_new'), self.builder_payload())
 
-        self.assertRedirects(response, reverse('forms_app:questionnaire_edit', kwargs={'pk': 1}))
         questionnaire = Questionnaire.objects.get(owner=self.owner)
+        self.assertRedirects(response, reverse('forms_app:questionnaire_edit', kwargs={'pk': questionnaire.pk}))
         self.assertEqual(questionnaire.status, Questionnaire.Status.DRAFT)
         self.assertEqual(questionnaire.questions.count(), 2)
         self.assertEqual(questionnaire.questions.first().options, ['Setiap hari', 'Beberapa kali seminggu'])

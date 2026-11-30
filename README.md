@@ -144,6 +144,24 @@ Email verifikasi dan reset kata sandi pada mode default dicetak langsung ke term
 
 ---
 
+## Cadangan dan template kuesioner
+
+Pada halaman **Kuesioner saya**, pilih **Unduh cadangan** untuk menyimpan isi dan
+pengaturan kuesioner sebagai file JSON. Untuk memulihkan atau menggunakan template
+akun lain, pilih **Impor kuesioner**, unggah file, periksa ringkasannya, lalu pilih
+**Impor sebagai draf**. Pratinjau berlaku selama 30 menit.
+
+Hasil impor selalu menjadi draf baru milik akun yang mengimpor, dengan kode tautan
+baru. Jawaban responden, identitas pemilik, poin, dan waktu penerbitan tidak ikut
+dipindahkan. Batas 6 draf, 20 pertanyaan, dan 10 opsi per pertanyaan tetap berlaku;
+ukuran file impor maksimal 1 MB. Draf kosong juga dapat dicadangkan.
+
+Format cadangan versi 1 menggunakan `format: "respondent-exchanger"`, `version: 1`,
+dan objek `questionnaire` berisi `title`, `description`, `language`,
+`seconds_per_question`, `allow_anonymous`, `show_respondent_username`, serta
+`questions`. Setiap pertanyaan memuat `question_type`, `text`, `is_required`,
+`options`, dan `rating_max`; urutan array menentukan urutan pertanyaan.
+
 ## Menjalankan Pengujian
 
 Untuk menjalankan unit test & integration test:
