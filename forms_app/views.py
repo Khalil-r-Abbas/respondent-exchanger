@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST, require_safe, require_htt
 from core.points import (
     catat_poin_ke_buku_besar,
     compute_score,
+    hitung_rincian_skor,
     tentukan_kelayakan_poin,
 )
 
@@ -656,3 +657,117 @@ def selesai_pengisian(request, link_code):
         'total_skor_pengguna': total_skor_pengguna,
     }
     return render(request, 'forms_app/selesai_pengisian.html', context)
+
+
+@require_safe
+def beranda_publik(request):
+    """Menampilkan beranda publik berisi kuesioner aktif, filter bahasa, urutan, dan peringkat pembuat."""
+    waktu_sekarang = timezone.now()
+    bahasa_aktif = request.GET.get('bahasa', '').strip()
+    urutan_aktif = request.GET.get('urutan', 'peringkat').strip()
+
+    if urutan_aktif not in ('peringkat', 'jawaban_sedikit', 'terbaru'):
+        urutan_aktif = 'peringkat'
+
+    # Ambil seluruh kuesioner terbit yang belum kedaluwarsa dari pemilik yang tidak diblokir
+    kuesioner_aktif_qs = (
+        Questionnaire.objects.filter(
+            status=Questionnaire.Status.PUBLISHED,
+            expires_at__gt=waktu_sekarang,
+            owner__is_blocked=False,
+        )
+        .select_related('owner')
+        .annotate(
+            jumlah_jawaban=Count('responses', distinct=True),
+            jumlah_pertanyaan=Count('questions', distinct=True),
+        )
+    )
+
+    semua_kuesioner_aktif = list(kuesioner_aktif_qs)
+
+    # Hitung skor tiap pembuat dari seluruh kuesioner aktif (tidak terpengaruh filter bahasa)
+    peta_pembuat = {}
+    for kuesioner in semua_kuesioner_aktif:
+        pemilik = kuesioner.owner
+        if pemilik.id not in peta_pembuat:
+            rincian_skor = hitung_rincian_skor(pemilik, waktu_sekarang=waktu_sekarang)
+            peta_pembuat[pemilik.id] = {
+                'pembuat': pemilik,
+                'skor': rincian_skor['skor_akhir'],
+                'poin_terluruh': rincian_skor['poin_terluruh'],
+                'total_poin_seumur_hidup': rincian_skor['total_poin_seumur_hidup'],
+                'bonus_seumur_hidup': rincian_skor['bonus_seumur_hidup'],
+                'jumlah_kuesioner_aktif': 0,
+            }
+        peta_pembuat[pemilik.id]['jumlah_kuesioner_aktif'] += 1
+
+    daftar_peringkat_pembuat = sorted(
+        peta_pembuat.values(),
+        key=lambda item: (
+            -item['skor'],
+            -item['total_poin_seumur_hidup'],
+            item['pembuat'].date_joined,
+            item['pembuat'].id,
+        ),
+    )
+
+    # Terapkan filter bahasa hanya pada daftar kuesioner yang tampil
+    kode_bahasa_valid = {kode for kode, _ in Questionnaire.Language.choices}
+    if bahasa_aktif in kode_bahasa_valid:
+        kuesioner_tersaring = [
+            kuesioner
+            for kuesioner in semua_kuesioner_aktif
+            if kuesioner.language == bahasa_aktif
+        ]
+    else:
+        bahasa_aktif = ''
+        kuesioner_tersaring = semua_kuesioner_aktif
+
+    daftar_kuesioner = []
+    for kuesioner in kuesioner_tersaring:
+        info_pembuat = peta_pembuat[kuesioner.owner_id]
+        daftar_kuesioner.append({
+            'kuesioner': kuesioner,
+            'skor_pembuat': info_pembuat['skor'],
+            'jumlah_jawaban': kuesioner.jumlah_jawaban,
+            'jumlah_pertanyaan': kuesioner.jumlah_pertanyaan,
+            'estimasi_menit': max(
+                1,
+                round((kuesioner.jumlah_pertanyaan * kuesioner.seconds_per_question) / 60),
+            ),
+        })
+
+    # Urutkan daftar kuesioner sesuai pilihan pengguna
+    if urutan_aktif == 'jawaban_sedikit':
+        daftar_kuesioner.sort(
+            key=lambda item: (
+                item['jumlah_jawaban'],
+                -item['skor_pembuat'],
+                item['kuesioner'].owner.date_joined,
+                -item['kuesioner'].created_at.timestamp(),
+            )
+        )
+    elif urutan_aktif == 'terbaru':
+        daftar_kuesioner.sort(
+            key=lambda item: -(
+                item['kuesioner'].published_at or item['kuesioner'].created_at
+            ).timestamp()
+        )
+    else:
+        daftar_kuesioner.sort(
+            key=lambda item: (
+                -item['skor_pembuat'],
+                item['kuesioner'].owner.date_joined,
+                -item['kuesioner'].created_at.timestamp(),
+            )
+        )
+
+    context = {
+        'daftar_kuesioner': daftar_kuesioner,
+        'daftar_peringkat_pembuat': daftar_peringkat_pembuat,
+        'bahasa_aktif': bahasa_aktif,
+        'urutan_aktif': urutan_aktif,
+        'pilihan_bahasa': Questionnaire.Language.choices,
+        'total_kuesioner_aktif': len(semua_kuesioner_aktif),
+    }
+    return render(request, 'forms_app/beranda.html', context)
