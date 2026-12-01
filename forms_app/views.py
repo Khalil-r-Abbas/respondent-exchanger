@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST, require_safe, require_htt
 from core.points import (
     catat_poin_ke_buku_besar,
     compute_score,
+    tentukan_daftar_alasan_nol_poin,
     tentukan_kelayakan_poin,
 )
 
@@ -322,6 +323,9 @@ def public_questionnaire(request, link_code):
         'minimum_seconds': questionnaire.questions.count() * questionnaire.seconds_per_question,
     })
 NAMA_SESSION_ANONIM = 'kunci_anonim_responden'
+TAMBAHAN_DETIK_TIDAK_AKTIF_SESI = 600
+BATAS_KARAKTER_JAWABAN_SINGKAT = 200
+BATAS_KARAKTER_JAWABAN_PANJANG = 1000
 
 
 def _ambil_atau_buat_kunci_anonim(request):
@@ -350,23 +354,66 @@ def _cek_sudah_pernah_mengisi(kuesioner, pengguna, kunci_anonim):
     return False
 
 
+def _queryset_sesi_aktif_aktor(pengguna, kunci_anonim):
+    """Ambil queryset semua sesi pengisian berstatus aktif milik pengguna atau anonim."""
+    if pengguna.is_authenticated:
+        return SubmissionSession.objects.select_related('questionnaire').filter(
+            user=pengguna,
+            status=SubmissionSession.SessionStatus.ACTIVE,
+        )
+
+    return SubmissionSession.objects.select_related('questionnaire').filter(
+        user__isnull=True,
+        anonymous_key=kunci_anonim,
+        status=SubmissionSession.SessionStatus.ACTIVE,
+    )
+
+
+def _apakah_sesi_sudah_kedaluwarsa(sesi, waktu_sekarang):
+    """Periksa apakah sesi melewati waktu minimum ditambah 10 menit tanpa aktivitas."""
+    jumlah_soal = sesi.questionnaire.questions.count()
+    waktu_minimum = jumlah_soal * sesi.questionnaire.seconds_per_question
+    batas_tidak_aktif = timedelta(seconds=waktu_minimum + TAMBAHAN_DETIK_TIDAK_AKTIF_SESI)
+    return (waktu_sekarang - sesi.last_activity_at) > batas_tidak_aktif
+
+
+def _bersihkan_sesi_kedaluwarsa(pengguna, kunci_anonim, waktu_sekarang):
+    """Tandai sesi aktif yang melewati batas tidak aktif menjadi berakhir (EXPIRED)."""
+    daftar_sesi_aktif = list(_queryset_sesi_aktif_aktor(pengguna, kunci_anonim))
+    for sesi in daftar_sesi_aktif:
+        if _apakah_sesi_sudah_kedaluwarsa(sesi, waktu_sekarang):
+            sesi.status = SubmissionSession.SessionStatus.EXPIRED
+            sesi.save(update_fields=['status'])
+
+
+def _cari_sesi_aktif_lain(kuesioner, pengguna, kunci_anonim):
+    """Cari sesi aktif yang masih berjalan pada kuesioner berbeda milik responden yang sama."""
+    return (
+        _queryset_sesi_aktif_aktor(pengguna, kunci_anonim)
+        .exclude(questionnaire=kuesioner)
+        .first()
+    )
+
+
+def _batalkan_sesi_aktif_lain(kuesioner, pengguna, kunci_anonim, waktu_sekarang):
+    """Batalkan semua sesi aktif pada kuesioner lain sebelum memulai sesi baru."""
+    _queryset_sesi_aktif_aktor(pengguna, kunci_anonim).exclude(
+        questionnaire=kuesioner,
+    ).update(
+        status=SubmissionSession.SessionStatus.CANCELLED,
+        last_activity_at=waktu_sekarang,
+    )
+
+
 def _ambil_atau_buat_sesi(kuesioner, pengguna, kunci_anonim):
     """Ambil sesi pengisian aktif dari server, atau buat sesi baru dengan waktu mulai server."""
     waktu_sekarang = timezone.now()
 
-    if pengguna.is_authenticated:
-        sesi = SubmissionSession.objects.filter(
-            questionnaire=kuesioner,
-            user=pengguna,
-            status=SubmissionSession.SessionStatus.ACTIVE,
-        ).first()
-    else:
-        sesi = SubmissionSession.objects.filter(
-            questionnaire=kuesioner,
-            user__isnull=True,
-            anonymous_key=kunci_anonim,
-            status=SubmissionSession.SessionStatus.ACTIVE,
-        ).first()
+    sesi = (
+        _queryset_sesi_aktif_aktor(pengguna, kunci_anonim)
+        .filter(questionnaire=kuesioner)
+        .first()
+    )
 
     # Jika belum ada sesi aktif, catat waktu mulai baru dari jam server
     if sesi is None:
@@ -394,8 +441,32 @@ def _hitung_sisa_detik_server(sesi, batas_waktu_minimum):
     return sisa_detik
 
 
+def _apakah_jawaban_terisi(pertanyaan, nilai_jawaban):
+    """Periksa apakah suatu jawaban benar-benar diisi oleh responden."""
+    if nilai_jawaban is None:
+        return False
+
+    if pertanyaan.question_type == Question.QuestionType.MULTIPLE_CHOICE:
+        return isinstance(nilai_jawaban, list) and len(nilai_jawaban) > 0
+
+    if pertanyaan.question_type == Question.QuestionType.RATING:
+        return isinstance(nilai_jawaban, int)
+
+    return str(nilai_jawaban).strip() != ''
+
+
+def _hitung_pertanyaan_terjawab(daftar_pertanyaan, jawaban_tervalidasi):
+    """Hitung jumlah pertanyaan yang benar-benar dijawab untuk perhitungan poin."""
+    jumlah_terjawab = 0
+    for pertanyaan in daftar_pertanyaan:
+        nilai_jawaban = jawaban_tervalidasi.get(pertanyaan.id)
+        if _apakah_jawaban_terisi(pertanyaan, nilai_jawaban):
+            jumlah_terjawab += 1
+    return jumlah_terjawab
+
+
 def _validasi_semua_jawaban(daftar_pertanyaan, data_post):
-    """Validasi seluruh jawaban sesuai tipe pertanyaan dan status wajib."""
+    """Validasi seluruh jawaban sesuai tipe pertanyaan, status wajib, dan batas panjang."""
     daftar_error = {}
     jawaban_tervalidasi = {}
     jawaban_tersimpan = {}
@@ -467,6 +538,15 @@ def _validasi_semua_jawaban(daftar_pertanyaan, data_post):
                 daftar_error[pertanyaan.id] = 'Pertanyaan ini wajib diisi.'
                 continue
 
+            if tipe == Question.QuestionType.SHORT_TEXT:
+                batas_panjang = BATAS_KARAKTER_JAWABAN_SINGKAT
+            else:
+                batas_panjang = BATAS_KARAKTER_JAWABAN_PANJANG
+
+            if len(nilai_mentah) > batas_panjang:
+                daftar_error[pertanyaan.id] = f'Jawaban maksimal {batas_panjang} karakter.'
+                continue
+
             jawaban_tervalidasi[pertanyaan.id] = nilai_mentah
 
     return jawaban_tervalidasi, jawaban_tersimpan, daftar_error
@@ -485,6 +565,30 @@ def isi_kuesioner(request, link_code):
                 'kuesioner': kuesioner,
                 'status_akses': 'tutup',
             },
+        )
+
+    # Tolak akun yang diblokir admin agar tidak dapat mengisi kuesioner
+    if request.user.is_authenticated and getattr(request.user, 'is_blocked', False):
+        return render(
+            request,
+            'forms_app/isi_kuesioner.html',
+            {
+                'kuesioner': kuesioner,
+                'status_akses': 'diblokir',
+            },
+            status=403,
+        )
+
+    # Larang pembuat mengisi kuesionernya sendiri sesuai SRS FR-40
+    if request.user.is_authenticated and request.user.id == kuesioner.owner_id:
+        return render(
+            request,
+            'forms_app/isi_kuesioner.html',
+            {
+                'kuesioner': kuesioner,
+                'status_akses': 'milik_sendiri',
+            },
+            status=403,
         )
 
     # Tolak pengisi anonim jika kuesioner mewajibkan login
@@ -513,6 +617,51 @@ def isi_kuesioner(request, link_code):
             },
         )
 
+    waktu_sekarang = timezone.now()
+    aksi_sesi = request.POST.get('aksi_sesi', '') if request.method == 'POST' else ''
+
+    # Bersihkan sesi lama yang sudah melewati batas tidak aktif (waktu minimum + 10 menit)
+    _bersihkan_sesi_kedaluwarsa(request.user, kunci_anonim, waktu_sekarang)
+
+    # Tangani pembatalan sesi aktif pada kuesioner ini
+    if request.method == 'POST' and aksi_sesi == 'batal_sesi':
+        _queryset_sesi_aktif_aktor(request.user, kunci_anonim).filter(
+            questionnaire=kuesioner,
+        ).update(
+            status=SubmissionSession.SessionStatus.CANCELLED,
+            last_activity_at=waktu_sekarang,
+        )
+        return render(
+            request,
+            'forms_app/isi_kuesioner.html',
+            {
+                'kuesioner': kuesioner,
+                'status_akses': 'dibatalkan',
+            },
+        )
+
+    # Tegakkan aturan satu sesi pengisian aktif per responden sesuai SRS FR-33
+    sesi_aktif_lain = _cari_sesi_aktif_lain(kuesioner, request.user, kunci_anonim)
+    if sesi_aktif_lain is not None:
+        if request.method == 'POST' and aksi_sesi == 'ganti_sesi':
+            with transaction.atomic():
+                _batalkan_sesi_aktif_lain(kuesioner, request.user, kunci_anonim, waktu_sekarang)
+                _ambil_atau_buat_sesi(kuesioner, request.user, kunci_anonim)
+            return redirect('forms_app:isi_kuesioner', link_code=kuesioner.link_code)
+
+        status_http = 409 if request.method == 'POST' else 200
+        return render(
+            request,
+            'forms_app/isi_kuesioner.html',
+            {
+                'kuesioner': kuesioner,
+                'status_akses': 'konflik_sesi',
+                'sesi_aktif_lain': sesi_aktif_lain,
+                'kuesioner_aktif_lain': sesi_aktif_lain.questionnaire,
+            },
+            status=status_http,
+        )
+
     daftar_pertanyaan = list(kuesioner.questions.order_by('order', 'id'))
     jumlah_pertanyaan = len(daftar_pertanyaan)
     batas_waktu_minimum = jumlah_pertanyaan * kuesioner.seconds_per_question
@@ -534,11 +683,17 @@ def isi_kuesioner(request, link_code):
             # Cek di server apakah pengisi mengirim lebih cepat dari waktu minimum
             apakah_terlalu_cepat = durasi_detik < batas_waktu_minimum
 
+            # Hitung poin hanya dari pertanyaan yang benar-benar dijawab responden
+            jumlah_pertanyaan_terjawab = _hitung_pertanyaan_terjawab(
+                daftar_pertanyaan,
+                jawaban_tervalidasi,
+            )
+
             berhak_poin, poin_didapat = tentukan_kelayakan_poin(
                 kuesioner=kuesioner,
                 responden=request.user,
                 apakah_terlalu_cepat=apakah_terlalu_cepat,
-                jumlah_pertanyaan=jumlah_pertanyaan,
+                jumlah_pertanyaan_terjawab=jumlah_pertanyaan_terjawab,
             )
 
             try:
@@ -619,7 +774,7 @@ def isi_kuesioner(request, link_code):
 
 
 def selesai_pengisian(request, link_code):
-    """Menampilkan ringkasan setelah respons disimpan, peringatan terlalu cepat, dan skor poin."""
+    """Menampilkan ringkasan setelah respons disimpan, label terlalu cepat, dan alasan jika 0 poin."""
     kuesioner = get_object_or_404(Questionnaire, link_code=link_code)
     id_respons = request.session.get('id_respons_terakhir')
     respons_terakhir = None
@@ -649,10 +804,32 @@ def selesai_pengisian(request, link_code):
     batas_waktu_minimum = jumlah_pertanyaan * kuesioner.seconds_per_question
     total_skor_pengguna = compute_score(request.user)
 
+    # Hitung ulang jumlah pertanyaan yang dijawab dari tabel forms_answer
+    jumlah_pertanyaan_terjawab = 0
+    if respons_terakhir is not None:
+        daftar_jawaban_tersimpan = respons_terakhir.answers.select_related('question')
+        for item_jawaban in daftar_jawaban_tersimpan:
+            if _apakah_jawaban_terisi(item_jawaban.question, item_jawaban.value):
+                jumlah_pertanyaan_terjawab += 1
+
+    # Susun alasan yang jelas apabila responden mendapat 0 poin
+    daftar_alasan_nol_poin = tentukan_daftar_alasan_nol_poin(
+        kuesioner=kuesioner,
+        responden=request.user,
+        respons=respons_terakhir,
+        batas_waktu_minimum=batas_waktu_minimum,
+        jumlah_pertanyaan_terjawab=jumlah_pertanyaan_terjawab,
+    )
+    alasan_nol_poin = ' '.join(daftar_alasan_nol_poin)
+
     context = {
         'kuesioner': kuesioner,
         'respons_terakhir': respons_terakhir,
+        'jumlah_pertanyaan': jumlah_pertanyaan,
+        'jumlah_pertanyaan_terjawab': jumlah_pertanyaan_terjawab,
         'batas_waktu_minimum': batas_waktu_minimum,
         'total_skor_pengguna': total_skor_pengguna,
+        'daftar_alasan_nol_poin': daftar_alasan_nol_poin,
+        'alasan_nol_poin': alasan_nol_poin,
     }
     return render(request, 'forms_app/selesai_pengisian.html', context)

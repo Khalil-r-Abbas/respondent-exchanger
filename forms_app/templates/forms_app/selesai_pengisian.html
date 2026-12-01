@@ -12,6 +12,7 @@
             --bg-halaman: #FAF8F5;
             --bg-permukaan: #FFFFFF;
             --warna-utama: #1B4332;
+            --warna-utama-hover: #143325;
             --warna-aksen: #C2410C;
             --teks-judul: #1C1917;
             --teks-isi: #44403C;
@@ -29,6 +30,7 @@
             color: var(--teks-isi);
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             line-height: 1.6;
+            overflow-x: hidden;
         }
 
         .wadah-utama {
@@ -44,15 +46,37 @@
             padding: 32px 28px;
         }
 
+        .lencana-status {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+        }
+
+        .lencana-terlalu-cepat {
+            background-color: #FFF7ED;
+            border: 1px solid #FDBA74;
+            color: #9A3412;
+        }
+
+        .lencana-valid {
+            background-color: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            color: #1B4332;
+        }
+
         h1 {
             font-family: 'Instrument Serif', Georgia, serif;
             font-weight: 400;
             font-size: 2rem;
+            line-height: 1.15;
             color: var(--teks-judul);
             margin: 0 0 8px;
         }
 
-        .peringatan-cepat {
+        .peringatan-nol-poin {
             margin-top: 20px;
             padding: 14px 16px;
             background-color: #FFF7ED;
@@ -60,6 +84,15 @@
             border-radius: 10px;
             color: #9A3412;
             font-size: 0.94rem;
+        }
+
+        .daftar-alasan {
+            margin: 8px 0 0;
+            padding-left: 18px;
+        }
+
+        .daftar-alasan li + li {
+            margin-top: 6px;
         }
 
         .info-poin {
@@ -79,6 +112,7 @@
             display: grid;
             grid-template-columns: 1fr auto;
             row-gap: 10px;
+            column-gap: 16px;
             font-size: 0.92rem;
             font-variant-numeric: tabular-nums;
         }
@@ -92,31 +126,113 @@
             font-weight: 600;
             text-align: right;
         }
+
+        .area-tautan {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid var(--garis-batas);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .tombol-utama {
+            display: inline-flex;
+            align-items: center;
+            background-color: var(--warna-utama);
+            color: #FFFFFF;
+            border: 1px solid var(--warna-utama);
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.2s ease;
+        }
+
+        .tombol-utama:hover {
+            background-color: var(--warna-utama-hover);
+        }
+
+        .tombol-utama:focus-visible {
+            outline: 2px solid var(--warna-aksen);
+            outline-offset: 2px;
+        }
+
+        .tombol-sekunder {
+            display: inline-flex;
+            align-items: center;
+            background-color: #FFFFFF;
+            color: var(--teks-judul);
+            border: 1px solid #D6D3D1;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 500;
+            text-decoration: none;
+            transition: background-color 0.2s ease;
+        }
+
+        .tombol-sekunder:hover {
+            background-color: #F5F5F4;
+        }
+
+        .tombol-sekunder:focus-visible {
+            outline: 2px solid var(--warna-utama);
+            outline-offset: 2px;
+        }
     </style>
 </head>
 <body>
     <main class="wadah-utama">
         <section class="kartu-ringkasan">
+            {% if respons_terakhir %}
+                {% if respons_terakhir.is_too_fast %}
+                    <span class="lencana-status lencana-terlalu-cepat">Dikirim terlalu cepat</span>
+                {% elif respons_terakhir.is_counted and respons_terakhir.points_awarded > 0 %}
+                    <span class="lencana-status lencana-valid">Isian valid</span>
+                {% endif %}
+            {% endif %}
+
             <h1>Terima kasih telah mengisi</h1>
             <p>Respons Anda untuk kuesioner <strong>{{ kuesioner.title }}</strong> sudah tersimpan di server.</p>
 
             {% if respons_terakhir %}
-                {% if respons_terakhir.is_too_fast %}
-                    <div class="peringatan-cepat" role="alert">
-                        <strong>Peringatan Terlalu Cepat:</strong>
-                        Pengisian diselesaikan dalam {{ respons_terakhir.duration_seconds }} detik
-                        (batas minimum {{ batas_waktu_minimum }} detik).
-                        Respons tetap dicatat, namun Anda tidak memperoleh poin untuk pengisian ini.
-                    </div>
-                {% elif respons_terakhir.is_counted and respons_terakhir.points_awarded > 0 %}
+                {% if respons_terakhir.is_counted and respons_terakhir.points_awarded > 0 %}
                     <div class="info-poin">
-                        <strong>+{{ respons_terakhir.points_awarded }} Poin</strong> berhasil ditambahkan ke buku besar poin Anda.
+                        <strong>+{{ respons_terakhir.points_awarded }} Poin</strong> berhasil ditambahkan ke buku besar poin Anda
+                        berdasarkan {{ jumlah_pertanyaan_terjawab }} pertanyaan yang dijawab.
+                    </div>
+                {% else %}
+                    <div class="peringatan-nol-poin" role="alert">
+                        <strong>Anda memperoleh 0 poin untuk pengisian ini.</strong>
+                        {% if daftar_alasan_nol_poin|length == 1 %}
+                            <p style="margin: 6px 0 0;">{{ daftar_alasan_nol_poin.0 }}</p>
+                        {% else %}
+                            <ul class="daftar-alasan">
+                                {% for alasan in daftar_alasan_nol_poin %}
+                                    <li>{{ alasan }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
                     </div>
                 {% endif %}
 
                 <div class="daftar-rincian">
+                    <span class="label-rincian">Status waktu pengisian</span>
+                    <span class="nilai-rincian">
+                        {% if respons_terakhir.is_too_fast %}
+                            Dikirim terlalu cepat
+                        {% else %}
+                            Memenuhi waktu minimum
+                        {% endif %}
+                    </span>
+
+                    <span class="label-rincian">Pertanyaan dijawab</span>
+                    <span class="nilai-rincian">{{ jumlah_pertanyaan_terjawab }} dari {{ jumlah_pertanyaan }} pertanyaan</span>
+
                     <span class="label-rincian">Durasi pengisian (server)</span>
-                    <span class="nilai-rincian">{{ respons_terakhir.duration_seconds }} detik</span>
+                    <span class="nilai-rincian">{{ respons_terakhir.duration_seconds }} detik (minimal {{ batas_waktu_minimum }} detik)</span>
 
                     <span class="label-rincian">Poin dari kuesioner ini</span>
                     <span class="nilai-rincian">{{ respons_terakhir.points_awarded }} poin</span>
@@ -127,6 +243,16 @@
                     {% endif %}
                 </div>
             {% endif %}
+
+            <div class="area-tautan">
+                {% if request.user.is_authenticated %}
+                    <a href="{% url 'accounts:dasbor' %}" class="tombol-utama">Ke Dasbor Akun</a>
+                    <a href="{% url 'forms_app:questionnaire_list' %}" class="tombol-sekunder">Kuesioner Saya</a>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" class="tombol-utama">Masuk untuk Kumpulkan Poin</a>
+                    <a href="{% url 'accounts:daftar' %}" class="tombol-sekunder">Daftar Akun</a>
+                {% endif %}
+            </div>
         </section>
     </main>
 </body>
