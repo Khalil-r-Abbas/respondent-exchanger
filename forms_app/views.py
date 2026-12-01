@@ -7,11 +7,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model, login
 from django.conf import settings
+from django.core import signing
 from django.db import IntegrityError, transaction
 from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.utils.text import slugify
+from django.views.decorators.http import require_POST, require_safe, require_http_methods
 
 from core.points import (
     catat_poin_ke_buku_besar,
@@ -19,7 +22,10 @@ from core.points import (
     tentukan_kelayakan_poin,
 )
 
-from .forms import QuestionnaireBuilderForm, PublishQuestionnaireForm
+from .forms import (
+    FORMAT_CADANGAN, VERSI_CADANGAN, FormulirImporKuesioner,
+    QuestionnaireBuilderForm, PublishQuestionnaireForm,
+)
 from .models import Answer, Question, Questionnaire, Response, SubmissionSession
 
 
@@ -121,6 +127,63 @@ def questionnaire_list(request):
 
 
 @dev_login_required
+@require_safe
+def ekspor_kuesioner(request, pk):
+    kuesioner = _owned_questionnaire(request, pk)
+    # Hanya isi dan pengaturan yang boleh dipindahkan antar akun.
+    isi = {
+        'title': kuesioner.title,
+        'description': kuesioner.description,
+        'language': kuesioner.language,
+        'seconds_per_question': kuesioner.seconds_per_question,
+        'allow_anonymous': kuesioner.allow_anonymous,
+        'show_respondent_username': kuesioner.show_respondent_username,
+        'questions': _question_payload(kuesioner),
+    }
+    respons = JsonResponse(
+        {'format': FORMAT_CADANGAN, 'version': VERSI_CADANGAN, 'questionnaire': isi},
+        json_dumps_params={'ensure_ascii': False, 'indent': 2},
+    )
+    nama_berkas = slugify(kuesioner.title) or 'kuesioner'
+    respons['Content-Disposition'] = f'attachment; filename="{nama_berkas}.json"'
+    respons['Cache-Control'] = 'private, no-store'
+    return respons
+
+
+@dev_login_required
+@require_http_methods(['GET', 'POST'])
+def impor_kuesioner(request):
+    formulir = FormulirImporKuesioner(
+        request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
+        pengguna=request.user,
+    )
+    pratinjau = None
+    token = ''
+    if request.method == 'POST' and formulir.is_valid():
+        if Questionnaire.objects.filter(owner=request.user, status=Questionnaire.Status.DRAFT).count() >= MAX_DRAFTS:
+            formulir.add_error(None, f'Batas draf tercapai. Maksimal {MAX_DRAFTS} draf per pengguna.')
+        elif formulir.cleaned_data['data_konfirmasi']:
+            # Simpan seluruh kuesioner sekaligus agar tidak ada draf sebagian.
+            with transaction.atomic():
+                kuesioner = formulir.formulir_builder.save(commit=False)
+                kuesioner.owner = request.user
+                kuesioner.status = Questionnaire.Status.DRAFT
+                kuesioner.save()
+                _save_questions(kuesioner, formulir.formulir_builder.questions_payload)
+            messages.success(request, 'Kuesioner berhasil diimpor sebagai draf baru.')
+            return redirect('forms_app:questionnaire_edit', pk=kuesioner.pk)
+        else:
+            isi = formulir.cleaned_data['isi_cadangan']
+            pratinjau = isi['questionnaire']
+            token = signing.dumps(isi, salt=formulir.salt, compress=True)
+
+    return render(request, 'forms_app/impor_kuesioner.html', {
+        'formulir': formulir, 'pratinjau': pratinjau, 'token': token,
+    })
+
+
+@dev_login_required
 def questionnaire_builder(request, pk=None):
     questionnaire = _owned_questionnaire(request, pk) if pk else None
     if questionnaire and questionnaire.status != Questionnaire.Status.DRAFT:
@@ -164,7 +227,6 @@ def questionnaire_builder(request, pk=None):
     return render(request, 'forms_app/questionnaire_builder.html', {
         'form': form,
         'questionnaire': questionnaire,
-        'initial_questions_json': form['questions_json'].value() or '[]',
         'max_questions': 20,
     })
 

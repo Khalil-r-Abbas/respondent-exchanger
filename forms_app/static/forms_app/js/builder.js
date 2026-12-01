@@ -8,7 +8,8 @@
     const addButton = document.getElementById('add-question');
     const hidden = document.getElementById('id_questions_json');
     const maxQuestions = Number(root.dataset.maxQuestions || 20);
-    const initial = JSON.parse(root.dataset.initialQuestions || '[]');
+    // Django mempertahankan JSON pada field tersembunyi saat validasi gagal.
+    const initial = JSON.parse(hidden.value || '[]');
     const typeLabels = {
         short_text: 'Jawaban singkat',
         long_text: 'Jawaban panjang',

@@ -18,4 +18,4 @@ class DevelopmentAutoLoginTests(TestCase):
         response = self.client.get(reverse('forms_app:questionnaire_new'))
 
         self.assertEqual(response.status_code, 302)
-        self.assertIn('/accounts/login/', response['Location'])
+        self.assertIn('/akun/login/', response['Location'])

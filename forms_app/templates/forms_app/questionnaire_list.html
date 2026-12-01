@@ -9,7 +9,10 @@
         <h1>Kuesioner saya</h1>
         <p class="muted">Kelola draf, kuesioner yang sedang berjalan, dan hasil yang sudah berakhir.</p>
     </div>
-    <a class="button button-primary" href="{% url 'forms_app:questionnaire_new' %}">+ Buat kuesioner</a>
+    <div class="card-actions">
+        <a class="button button-ghost" href="{% url 'forms_app:impor_kuesioner' %}">Impor kuesioner</a>
+        <a class="button button-primary" href="{% url 'forms_app:questionnaire_new' %}">+ Buat kuesioner</a>
+    </div>
 </section>
 
 <section class="stat-grid" aria-label="Ringkasan kuesioner">

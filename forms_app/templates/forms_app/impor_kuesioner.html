@@ -1,0 +1,46 @@
+{% extends 'forms_app/base.html' %}
+
+{% block title %}Impor kuesioner - Respondent Exchange{% endblock %}
+
+{% block content %}
+<div class="breadcrumb"><a href="{% url 'forms_app:questionnaire_list' %}">Kuesioner saya</a><span>/</span><span>Impor kuesioner</span></div>
+<section class="page-hero compact-hero">
+    <div>
+        <h1>Impor kuesioner</h1>
+        <p class="muted">Pulihkan cadangan atau gunakan template dari akun lain sebagai draf baru.</p>
+    </div>
+</section>
+<section class="panel">
+    {% if pratinjau %}
+        <h2>{{ pratinjau.title }}</h2>
+        <p>{{ pratinjau.description|default:'Tanpa deskripsi.' }}</p>
+        <p>{{ pratinjau.questions|length }} pertanyaan · Waktu minimal {{ pratinjau.seconds_per_question }} detik per pertanyaan</p>
+        <ol>
+            {% for pertanyaan in pratinjau.questions %}<li>{{ pertanyaan.text }}{% if pertanyaan.is_required %} (wajib){% endif %}</li>{% empty %}<li>Belum ada pertanyaan.</li>{% endfor %}
+        </ol>
+        <p class="muted">Salinan akan menjadi milik akunmu dan dapat diedit sebelum diterbitkan. Jawaban responden dan poin tidak ikut diimpor.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="data_konfirmasi" value="{{ token }}">
+            <div class="card-actions">
+                <button class="button button-primary" type="submit">Impor sebagai draf</button>
+                <a class="button button-ghost" href="{% url 'forms_app:impor_kuesioner' %}">Pilih file lain</a>
+            </div>
+        </form>
+    {% else %}
+        <p>Gunakan file .json hasil unduhan cadangan dari Respondent Exchanger, maksimal 1 MB.</p>
+        {% if formulir.non_field_errors %}<div class="form-errors" role="alert">{{ formulir.non_field_errors }}</div>{% endif %}
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-field">
+                {{ formulir.berkas.label_tag }}{{ formulir.berkas }}
+                {% for error in formulir.berkas.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+            <div class="card-actions">
+                <button class="button button-primary" type="submit">Periksa file</button>
+                <a class="button button-ghost" href="{% url 'forms_app:questionnaire_list' %}">Batal</a>
+            </div>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}
