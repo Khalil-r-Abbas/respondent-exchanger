@@ -12,6 +12,21 @@ urlpatterns = [
     path('kirim-ulang-verifikasi/', views.kirim_ulang_verifikasi, name='kirim_ulang_verifikasi'),
     path('dasbor/', views.dasbor_pengguna, name='dasbor'),
     path('panel-admin/', views.panel_admin, name='panel_admin'),
+    path(
+        'panel-admin/kuesioner/<int:pk>/pulihkan/',
+        views.pulihkan_kuesioner_admin,
+        name='admin_pulihkan_kuesioner',
+    ),
+    path(
+        'panel-admin/kuesioner/<int:pk>/hapus/',
+        views.hapus_kuesioner_admin,
+        name='admin_hapus_kuesioner',
+    ),
+    path(
+        'panel-admin/pengguna/<int:pk>/blokir/',
+        views.ubah_status_blokir_pengguna,
+        name='admin_ubah_blokir_pengguna',
+    ),
     path('hak-akses/', views.tabel_hak_akses, name='hak_akses'),
     path('lupa-sandi/', views.LupaSandiView.as_view(), name='lupa_sandi'),
     path('lupa-sandi/terkirim/', views.LupaSandiTerkirimView.as_view(), name='lupa_sandi_terkirim'),

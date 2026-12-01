@@ -9,7 +9,17 @@
     <span class="language-pill">{{ questionnaire.get_language_display }}</span>
     <h1>{{ questionnaire.title }}</h1>
     {% if questionnaire.description %}<p>{{ questionnaire.description }}</p>{% endif %}
-    <div class="preview-meta"><span>{{ questionnaire.questions.count }} pertanyaan</span><span>Waktu minimal {{ minimum_seconds }} detik</span></div>
+    <div class="preview-meta">
+        <span>{{ questionnaire.questions.count }} pertanyaan</span>
+        <span>Waktu minimal {{ minimum_seconds }} detik</span>
+        {% if not preview and not adalah_pemilik %}
+            {% if sudah_melapor %}
+                <span class="status-pill status-ended">Sudah Anda laporkan</span>
+            {% else %}
+                <a class="button button-ghost button-small" href="{% url 'forms_app:laporkan_kuesioner' questionnaire.link_code %}">Laporkan</a>
+            {% endif %}
+        {% endif %}
+    </div>
 </section>
 
 {% if preview %}

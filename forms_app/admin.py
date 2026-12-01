@@ -1,11 +1,46 @@
 from django.contrib import admin
 
 from .models import Answer, Question, Questionnaire, Report, Response, SubmissionSession
+from .moderation import hapus_kuesioner_oleh_admin, pulihkan_kuesioner
 
 
 class QuestionInline(admin.TabularInline):
     model = Question
     extra = 0
+
+
+@admin.action(description='Pulihkan kuesioner terpilih (catat log audit)')
+def pulihkan_kuesioner_terpilih(modeladmin, request, queryset):
+    jumlah_dipulihkan = 0
+    for kuesioner in queryset:
+        if kuesioner.status in (Questionnaire.Status.HIDDEN, Questionnaire.Status.REMOVED):
+            pulihkan_kuesioner(
+                kuesioner,
+                request.user,
+                'Dipulihkan melalui aksi massal Django Admin.',
+            )
+            jumlah_dipulihkan += 1
+    modeladmin.message_user(
+        request,
+        f'{jumlah_dipulihkan} kuesioner dipulihkan dan dicatat di log audit.',
+    )
+
+
+@admin.action(description='Tandai kuesioner terpilih dihapus admin (catat log audit)')
+def hapus_kuesioner_terpilih(modeladmin, request, queryset):
+    jumlah_dihapus = 0
+    for kuesioner in queryset:
+        if kuesioner.status != Questionnaire.Status.REMOVED:
+            hapus_kuesioner_oleh_admin(
+                kuesioner,
+                request.user,
+                'Dihapus melalui aksi massal Django Admin.',
+            )
+            jumlah_dihapus += 1
+    modeladmin.message_user(
+        request,
+        f'{jumlah_dihapus} kuesioner ditandai dihapus dan dicatat di log audit.',
+    )
 
 
 @admin.register(Questionnaire)
@@ -24,6 +59,7 @@ class QuestionnaireAdmin(admin.ModelAdmin):
     search_fields = ('title', 'link_code', 'owner__username')
     readonly_fields = ('created_at',)
     inlines = [QuestionInline]
+    actions = [pulihkan_kuesioner_terpilih, hapus_kuesioner_terpilih]
 
 
 @admin.register(Question)

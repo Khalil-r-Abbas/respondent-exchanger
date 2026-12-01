@@ -268,6 +268,44 @@
             font-size: 0.85rem;
             color: var(--teks-redup);
         }
+
+        .baris-meta-aksi {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .tombol-laporkan {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border: 1px solid #D6D3D1;
+            border-radius: 8px;
+            background-color: var(--bg-permukaan);
+            color: var(--teks-judul);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .tombol-laporkan:hover,
+        .tombol-laporkan:focus-visible {
+            background-color: #FFF7ED;
+            border-color: #FDBA74;
+            color: #9A3412;
+            outline: none;
+        }
+
+        .lencana-dilaporkan {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--teks-redup);
+        }
     </style>
 </head>
 <body>
@@ -279,13 +317,36 @@
                 <p class="deskripsi-kuesioner">{{ kuesioner.description }}</p>
             {% endif %}
             {% if status_akses == 'bisa_isi' %}
-                <div class="meta-kuesioner">
-                    <span>{{ jumlah_pertanyaan }} pertanyaan</span>
-                    <span>Estimasi minimal: {{ batas_waktu_minimum }} detik</span>
-                    <span>Pembuat: {{ kuesioner.owner.username }}</span>
+                <div class="baris-meta-aksi">
+                    <div class="meta-kuesioner" style="margin-top: 0;">
+                        <span>{{ jumlah_pertanyaan }} pertanyaan</span>
+                        <span>Estimasi minimal: {{ batas_waktu_minimum }} detik</span>
+                        <span>Pembuat: {{ kuesioner.owner.username }}</span>
+                    </div>
+                    {% if not adalah_pemilik %}
+                        {% if sudah_melapor %}
+                            <span class="lencana-dilaporkan">Sudah Anda laporkan</span>
+                        {% else %}
+                            <a href="{% url 'forms_app:laporkan_kuesioner' kuesioner.link_code %}" class="tombol-laporkan">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                                    <line x1="4" y1="22" x2="4" y2="15" />
+                                </svg>
+                                Laporkan
+                            </a>
+                        {% endif %}
+                    {% endif %}
                 </div>
             {% endif %}
         </header>
+
+        {% if messages %}
+            {% for pesan in messages %}
+                <div class="kotak-error-umum" role="status" style="background-color: #F5F5F4; border-color: var(--garis-batas); color: var(--teks-judul);">
+                    {{ pesan }}
+                </div>
+            {% endfor %}
+        {% endif %}
 
         {% if status_akses == 'tutup' %}
             <section class="kotak-status">
