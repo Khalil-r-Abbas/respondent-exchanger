@@ -24,6 +24,7 @@
 
 {% if preview %}
     <div class="preview-actions">
+        <a class="button button-ghost" href="{% url 'forms_app:hasil_kuesioner' questionnaire.pk %}">Lihat hasil</a>
         {% if questionnaire.status == 'draft' %}<a class="button button-ghost" href="{% url 'forms_app:questionnaire_edit' questionnaire.pk %}">← Kembali edit</a><a class="button button-primary" href="{% url 'forms_app:questionnaire_publish' questionnaire.pk %}">Terbitkan kuesioner</a>{% endif %}
         {% if questionnaire.status == 'published' %}<span class="status-pill status-published">Kuesioner terbit dan terkunci</span>{% endif %}
     </div>

@@ -1,0 +1,89 @@
+{% extends 'forms_app/base.html' %}
+{% load static %}
+
+{% block title %}Hasil {{ kuesioner.title }} - Respondent Exchange{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'forms_app/css/hasil.css' %}">{% endblock %}
+
+{% block content %}
+<div class="hasil">
+    <div class="breadcrumb"><a href="{% url 'forms_app:questionnaire_list' %}">Kuesioner saya</a><span>/</span><span>Hasil</span></div>
+    <header class="page-hero">
+        <div>
+            <p class="eyebrow">Hasil kuesioner · {{ kuesioner.get_status_display }}</p>
+            <h1>{{ kuesioner.title }}</h1>
+            <p class="muted">Seluruh respons tersimpan, termasuk pengisian yang terlalu cepat.</p>
+        </div>
+        <a class="button button-primary" href="{% url 'forms_app:ekspor_hasil_csv' kuesioner.pk %}">Unduh CSV</a>
+    </header>
+
+    <dl class="hasil-angka">
+        <div><dt>Respons tersimpan</dt><dd>{{ jumlah_respons }}</dd></div>
+        <div><dt>Dikirim terlalu cepat</dt><dd>{{ jumlah_terlalu_cepat }}</dd></div>
+        <div><dt>Pertanyaan</dt><dd>{{ daftar_pertanyaan|length }}</dd></div>
+    </dl>
+    <p class="hasil-catatan">
+        {% if kuesioner.show_respondent_username %}
+            Username ditampilkan untuk responden yang masuk ke akun. Respons tanpa akun ditandai Anonim.
+        {% else %}
+            Username responden disembunyikan pada tabel dan CSV sesuai pengaturan kuesioner.
+        {% endif %}
+    </p>
+
+    <section class="content-section" aria-labelledby="judul-respons">
+        <h2 id="judul-respons">Tabel respons</h2>
+        <p class="muted">Urutan terbaru lebih dahulu. Waktu kirim menyertakan zona waktu. Geser tabel untuk melihat seluruh jawaban.</p>
+        {% if daftar_baris %}
+            <div class="hasil-tabel-gulir" tabindex="0" role="region" aria-label="Tabel seluruh respons">
+                <table class="hasil-tabel">
+                    <caption class="hasil-pembaca-layar">Jawaban untuk {{ kuesioner.title }}</caption>
+                    <thead><tr>
+                        <th scope="col">No.</th><th scope="col">Responden</th><th scope="col">Waktu kirim</th>
+                        <th scope="col">Durasi (detik)</th><th scope="col">Status waktu</th><th scope="col">Poin</th>
+                        {% for pertanyaan in daftar_pertanyaan %}<th scope="col" class="hasil-jawaban">{{ pertanyaan.order }}. {{ pertanyaan.text }}</th>{% endfor %}
+                    </tr></thead>
+                    <tbody>
+                        {% for baris in daftar_baris %}<tr>
+                            <th scope="row">{{ baris.nomor }}</th>
+                            <td>{{ baris.responden }}</td>
+                            <td class="hasil-waktu">{{ baris.waktu_kirim }}</td>
+                            <td>{{ baris.durasi_detik }}</td>
+                            <td>{% if baris.terlalu_cepat %}<strong class="hasil-cepat">{{ baris.label_waktu }}</strong>{% else %}{{ baris.label_waktu }}{% endif %}</td>
+                            <td>{{ baris.poin }}</td>
+                            {% for jawaban in baris.jawaban %}<td class="hasil-jawaban">{{ jawaban|default:'—' }}</td>{% endfor %}
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="hasil-kosong">Belum ada respons. Setelah responden mengirim jawaban, hasilnya akan muncul di sini.</p>
+        {% endif %}
+    </section>
+
+    <section class="content-section" aria-labelledby="judul-ringkasan">
+        <h2 id="judul-ringkasan">Ringkasan per pertanyaan</h2>
+        <p class="muted">Persentase dihitung dari respons yang menjawab tiap pertanyaan, termasuk yang terlalu cepat. Jawaban kosong tidak masuk pembagi. Untuk kotak centang, total persentase dapat melebihi 100%.</p>
+        {% for ringkasan in daftar_ringkasan %}
+            <article class="hasil-ringkasan">
+                <h3>{{ ringkasan.pertanyaan.order }}. {{ ringkasan.pertanyaan.text }}</h3>
+                <p class="muted">{{ ringkasan.pertanyaan.get_question_type_display }} · {{ ringkasan.jumlah_terjawab }} terjawab · {{ ringkasan.jumlah_kosong }} kosong</p>
+                {% if ringkasan.jumlah_terjawab %}
+                    {% if ringkasan.rata_rata != None %}<p>Rata-rata rating: <strong>{{ ringkasan.rata_rata|floatformat:2 }}</strong> dari {{ ringkasan.pertanyaan.rating_max }}.</p>{% endif %}
+                    {% if ringkasan.distribusi %}
+                        <table class="hasil-tabel hasil-distribusi">
+                            <caption class="hasil-pembaca-layar">Distribusi jawaban pertanyaan {{ ringkasan.pertanyaan.order }}</caption>
+                            <thead><tr><th scope="col">Pilihan</th><th scope="col">Responden</th><th scope="col">Persentase</th></tr></thead>
+                            <tbody>{% for item in ringkasan.distribusi %}<tr>
+                                <th scope="row">{{ item.opsi }}</th><td>{{ item.jumlah }}</td><td>{{ item.persentase|floatformat:'-1' }}%</td>
+                            </tr>{% endfor %}</tbody>
+                        </table>
+                    {% else %}
+                        <details><summary>Lihat {{ ringkasan.jumlah_terjawab }} jawaban teks</summary>
+                            <ul class="hasil-teks">{% for jawaban in ringkasan.jawaban_teks %}<li>{{ jawaban }}</li>{% endfor %}</ul>
+                        </details>
+                    {% endif %}
+                {% else %}<p class="muted">Belum ada jawaban untuk pertanyaan ini.</p>{% endif %}
+            </article>
+        {% empty %}<p class="hasil-kosong">Kuesioner ini belum memiliki pertanyaan.</p>{% endfor %}
+    </section>
+</div>
+{% endblock %}

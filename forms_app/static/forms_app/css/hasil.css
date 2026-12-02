@@ -1,0 +1,36 @@
+.hasil { min-width: 0; color: #292524; }
+.hasil h1, .hasil h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.hasil .muted { color: #57534e; }
+.hasil .page-hero > div { min-width: 0; }
+.hasil .page-hero .button { flex-shrink: 0; }
+.hasil-angka { display: flex; flex-wrap: wrap; gap: 24px 48px; padding: 22px 0; border-block: 1px solid #d6d3d1; }
+.hasil-angka dt { color: #57534e; font-size: 14px; }
+.hasil-angka dd { margin: 4px 0 0; font-size: 30px; font-variant-numeric: tabular-nums; }
+.hasil-catatan { margin-top: 20px; font-size: 14px; }
+.hasil-tabel-gulir { max-width: 100%; overflow-x: auto; border: 1px solid #d6d3d1; border-radius: 8px; background: #fff; }
+.hasil-tabel { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; text-align: left; }
+.hasil-tabel th, .hasil-tabel td { padding: 12px 16px; border-bottom: 1px solid #e7e5e4; vertical-align: top; }
+.hasil-tabel thead { background: #f5f5f4; }
+.hasil-tabel tbody th { font-weight: 500; }
+.hasil-tabel tbody tr:last-child > * { border-bottom: 0; }
+.hasil-tabel .hasil-jawaban { min-width: 230px; max-width: 360px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hasil-waktu { min-width: 190px; }
+.hasil-cepat { color: #9a3412; }
+.hasil-ringkasan { border-top: 1px solid #d6d3d1; padding: 24px 0; }
+.hasil-ringkasan h3 { margin-top: 0; overflow-wrap: anywhere; }
+.hasil-distribusi { max-width: 720px; table-layout: fixed; background: #fff; }
+.hasil-distribusi th, .hasil-distribusi td { overflow-wrap: anywhere; }
+.hasil-distribusi th:first-child { width: 50%; }
+.hasil-kosong { padding: 24px 0; color: #57534e; }
+.hasil-teks { padding-left: 24px; }
+.hasil-teks li { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 0; border-bottom: 1px solid #e7e5e4; }
+.hasil summary { cursor: pointer; padding: 8px 0; }
+.hasil summary:hover { color: #2058c8; }
+.hasil summary:active, .hasil a:active { opacity: .8; }
+.hasil :focus-visible { outline: 2px solid #2058c8; outline-offset: 4px; }
+.hasil-pembaca-layar { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 600px) {
+    .hasil .page-hero { align-items: flex-start; flex-direction: column; }
+    .hasil-tabel th, .hasil-tabel td { padding: 10px; }
+    .hasil-angka { gap: 20px; }
+}

@@ -26,7 +26,12 @@ Platform pertukaran kuesioner berbasis **Django** yang membantu mahasiswa dan pe
    - 9 model relasional sesuai spesifikasi SRS (`User`, `Questionnaire`, `Question`, `SubmissionSession`, `Response`, `Answer`, `Report`, `PointLedger`, `AdminAuditLog`) dan Django Admin (`/admin/`).
    - Perintah `python manage.py seed_demo` untuk mengisi data contoh (5 pengguna, 8 kuesioner, contoh respons, dan entri poin).
 
-> **Catatan Status Pengembangan:** Halaman beranda utama (`/`) saat ini belum tersedia (mengakses `/` akan mengembalikan `404`). Fitur daftar kuesioner publik untuk dicari responden, formulir pelaporan (`Report`) di UI publik, serta analitik/ekspor hasil jawaban pembuat kuesioner masih dalam tahap pengembangan berikutnya.
+5. **Hasil Kuesioner & Ekspor CSV (Orang 4)**
+   - Tombol **Lihat hasil** pada daftar kuesioner dan pratinjau pemilik membuka tabel seluruh respons, durasi pengisian, label dikirim terlalu cepat, poin, dan jawaban per pertanyaan.
+   - Ringkasan menampilkan jumlah terjawab/kosong, distribusi pilihan, rata-rata rating, dan daftar jawaban teks.
+   - **Unduh CSV** mengekspor baris dalam urutan yang sama dengan tabel. Hanya pemilik yang dapat membuka hasil atau mengunduh CSV, termasuk setelah kuesioner kedaluwarsa.
+
+Beranda publik (`/`), peringkat pembuat, pelaporan kuesioner, dan tindakan moderasi admin juga sudah tersedia.
 
 ---
 
@@ -137,6 +142,8 @@ Email verifikasi dan reset kata sandi pada mode default dicetak langsung ke term
 | `/akun/panel-admin/` | Ringkasan moderasi akun khusus Admin |
 | `/kuesioner/` | Daftar kuesioner milik pengguna |
 | `/kuesioner/baru/` | Pembuat kuesioner baru |
+| `/kuesioner/<id>/hasil/` | Tabel respons dan ringkasan khusus pemilik |
+| `/kuesioner/<id>/hasil/csv/` | Unduhan CSV hasil jawaban khusus pemilik |
 | `/f/<link_code>/` | Pratinjau publik kuesioner (read-only) |
 | `/q/<link_code>/` | Halaman pengisian kuesioner untuk responden |
 | `/q/<link_code>/selesai/` | Ringkasan hasil pengisian dan perolehan poin |
@@ -163,6 +170,27 @@ dan objek `questionnaire` berisi `title`, `description`, `language`,
 `options`, dan `rating_max`; urutan array menentukan urutan pertanyaan.
 
 ## Menjalankan Pengujian
+
+Pengujian khusus hasil kuesioner dan CSV:
+```bash
+python manage.py test forms_app.test_hasil
+```
+
+Ringkasan hasil menghitung semua respons tersimpan, termasuk respons terlalu cepat.
+Persentase setiap opsi memakai jumlah responden yang menjawab pertanyaan tersebut
+sebagai pembagi; jawaban kosong tidak dihitung. Pada kotak centang, responden dapat
+memilih beberapa opsi sehingga total persentase bisa melebihi 100%. Tiga pilihan A
+dari empat jawaban menghasilkan 75%.
+
+Pengaturan `show_respondent_username=False` menyembunyikan username pada tabel dan
+CSV. Jika aktif, respons tanpa akun atau dari akun yang sudah dihapus ditandai
+**Anonim**. Email dan kunci sesi anonim tidak disertakan dalam hasil.
+
+CSV memakai UTF-8 dengan BOM agar karakter Unicode terbaca di Excel, dengan koma
+sebagai pemisah. Jika Excel menampilkan satu kolom, gunakan **Data → From Text/CSV**
+dan pilih delimiter koma. Jawaban kosong menjadi sel kosong; pilihan kotak centang
+dipisahkan titik koma dalam satu sel. Masukan yang dapat dibaca sebagai rumus Excel
+diberi awalan apostrof agar tetap menjadi teks.
 
 Untuk menjalankan unit test & integration test:
 ```bash
