@@ -38,6 +38,7 @@
                             <a class="button button-primary button-small" href="{% url 'forms_app:questionnaire_preview' item.pk %}">{% if kind == 'published' %}Lihat{% else %}Buka{% endif %}</a>
                         {% endif %}
                         {% if kind != 'draft' %}
+                            <a class="button button-ghost button-small" href="{% url 'forms_app:hasil_kuesioner' item.pk %}">Lihat hasil</a>
                             <form method="post" action="{% url 'forms_app:questionnaire_duplicate' item.pk %}">
                                 {% csrf_token %}
                                 <button class="button button-ghost button-small" type="submit">Duplikat</button>

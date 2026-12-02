@@ -1,3 +1,4 @@
+import csv
 import json
 import uuid
 from datetime import timedelta
@@ -11,7 +12,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
@@ -31,6 +32,7 @@ from .forms import (
     FormulirLaporanKuesioner, QuestionnaireBuilderForm, PublishQuestionnaireForm,
 )
 from .models import Answer, Question, Questionnaire, Report, Response, SubmissionSession
+from .hasil import ambil_data_hasil, amankan_sel_csv, susun_ringkasan
 from .moderation import BATAS_PELAPOR_SEMBUNYIKAN, buat_laporan_kuesioner
 
 
@@ -248,6 +250,53 @@ def questionnaire_preview(request, pk):
         'preview': True,
         'minimum_seconds': questionnaire.questions.count() * questionnaire.seconds_per_question,
     })
+
+
+@wajib_pengguna()
+@require_safe
+def hasil_kuesioner(request, pk):
+    """Tampilkan hasil hanya kepada pemilik, termasuk saat kuesioner sudah ditutup."""
+    kuesioner = _owned_questionnaire(request, pk)
+    data_hasil = ambil_data_hasil(kuesioner)
+    daftar_ringkasan = susun_ringkasan(
+        data_hasil['daftar_pertanyaan'],
+        data_hasil.pop('jawaban_per_pertanyaan'),
+        data_hasil['jumlah_respons'],
+    )
+    respons = render(request, 'forms_app/hasil_kuesioner.html', {
+        'kuesioner': kuesioner,
+        'daftar_ringkasan': daftar_ringkasan,
+        **data_hasil,
+    })
+    respons['Cache-Control'] = 'private, no-store'
+    return respons
+
+
+@wajib_pengguna()
+@require_safe
+def ekspor_hasil_csv(request, pk):
+    """Unduh jawaban dengan urutan dan aturan privasi yang sama seperti tabel hasil."""
+    kuesioner = _owned_questionnaire(request, pk)
+    data_hasil = ambil_data_hasil(kuesioner)
+    respons = HttpResponse(content_type='text/csv; charset=utf-8')
+    nama_berkas = slugify(kuesioner.title) or 'kuesioner'
+    respons['Content-Disposition'] = f'attachment; filename="hasil-{nama_berkas}.csv"'
+    respons['Cache-Control'] = 'private, no-store'
+    # BOM membantu Excel mengenali huruf Indonesia dan karakter Unicode sebagai UTF-8.
+    respons.write('\ufeff')
+    penulis = csv.writer(respons)
+    kolom = ['No.', 'Responden', 'Waktu kirim', 'Durasi (detik)', 'Status waktu', 'Poin']
+    for pertanyaan in data_hasil['daftar_pertanyaan']:
+        kolom.append(f'{pertanyaan.order}. {pertanyaan.text}')
+    penulis.writerow([amankan_sel_csv(nilai) for nilai in kolom])
+    for baris in data_hasil['daftar_baris']:
+        nilai_baris = [
+            baris['nomor'], baris['responden'], baris['waktu_kirim'],
+            baris['durasi_detik'], baris['label_waktu'], baris['poin'],
+            *baris['jawaban'],
+        ]
+        penulis.writerow([amankan_sel_csv(nilai) for nilai in nilai_baris])
+    return respons
 
 
 @dev_login_required
