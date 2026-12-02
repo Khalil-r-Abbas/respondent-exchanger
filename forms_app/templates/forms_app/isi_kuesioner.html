@@ -35,6 +35,7 @@
             color: var(--teks-isi);
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
             line-height: 1.6;
+            overflow-x: hidden;
         }
 
         .wadah-utama {
@@ -66,6 +67,15 @@
             font-weight: 400;
             font-size: 2.25rem;
             line-height: 1.15;
+            color: var(--teks-judul);
+            margin: 0 0 10px;
+        }
+
+        h2 {
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-weight: 400;
+            font-size: 1.65rem;
+            line-height: 1.2;
             color: var(--teks-judul);
             margin: 0 0 10px;
         }
@@ -131,6 +141,24 @@
             padding: 28px 24px;
         }
 
+        .kotak-status p {
+            margin: 0 0 12px;
+        }
+
+        .kotak-status p:last-child {
+            margin-bottom: 0;
+        }
+
+        .kotak-peringatan {
+            margin: 16px 0 20px;
+            padding: 14px 16px;
+            background-color: var(--warna-peringatan-bg);
+            border: 1px solid var(--warna-peringatan-border);
+            border-radius: 10px;
+            color: #9A3412;
+            font-size: 0.94rem;
+        }
+
         .kotak-error-umum {
             background-color: var(--merah-error-bg);
             border: 1px solid #FECACA;
@@ -170,6 +198,13 @@
         .tanda-wajib {
             color: var(--warna-aksen);
             margin-left: 4px;
+        }
+
+        .label-opsional {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--teks-redup);
+            margin-left: 6px;
         }
 
         input[type="text"],
@@ -242,15 +277,26 @@
             flex-wrap: wrap;
         }
 
+        .grup-tombol {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
         .tombol-utama {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             background-color: var(--warna-utama);
             color: #FFFFFF;
-            border: none;
-            padding: 12px 24px;
+            border: 1px solid var(--warna-utama);
+            padding: 11px 22px;
             border-radius: 8px;
             font-family: inherit;
             font-size: 0.95rem;
             font-weight: 600;
+            text-decoration: none;
             cursor: pointer;
             transition: background-color 0.2s ease;
         }
@@ -264,8 +310,112 @@
             outline-offset: 2px;
         }
 
+        .tombol-sekunder {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #FFFFFF;
+            color: var(--teks-judul);
+            border: 1px solid #D6D3D1;
+            padding: 11px 18px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.94rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .tombol-sekunder:hover {
+            background-color: #F5F5F4;
+            border-color: #A8A29E;
+        }
+
+        .tombol-sekunder:focus-visible {
+            outline: 2px solid var(--warna-utama);
+            outline-offset: 2px;
+        }
+
         .catatan-kaki {
             font-size: 0.85rem;
+            color: var(--teks-redup);
+            max-width: 420px;
+        }
+
+        .lapisan-modal {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(28, 25, 23, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 50;
+        }
+
+        .lapisan-modal.terbuka {
+            display: flex;
+        }
+
+        .kotak-modal {
+            width: 100%;
+            max-width: 460px;
+            background-color: var(--bg-permukaan);
+            border: 1px solid var(--garis-batas);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .kotak-modal h3 {
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-weight: 400;
+            font-size: 1.5rem;
+            color: var(--teks-judul);
+            margin: 0 0 10px;
+        }
+
+        .kotak-modal p {
+            margin: 0 0 18px;
+            font-size: 0.94rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .baris-meta-aksi {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .tombol-laporkan {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border: 1px solid #D6D3D1;
+            border-radius: 8px;
+            background-color: var(--bg-permukaan);
+            color: var(--teks-judul);
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .tombol-laporkan:hover,
+        .tombol-laporkan:focus-visible {
+            background-color: #FFF7ED;
+            border-color: #FDBA74;
+            color: #9A3412;
+            outline: none;
+        }
+
+        .lencana-dilaporkan {
+            font-size: 0.82rem;
+            font-weight: 600;
             color: var(--teks-redup);
         }
     </style>
@@ -279,28 +429,96 @@
                 <p class="deskripsi-kuesioner">{{ kuesioner.description }}</p>
             {% endif %}
             {% if status_akses == 'bisa_isi' %}
-                <div class="meta-kuesioner">
-                    <span>{{ jumlah_pertanyaan }} pertanyaan</span>
-                    <span>Estimasi minimal: {{ batas_waktu_minimum }} detik</span>
-                    <span>Pembuat: {{ kuesioner.owner.username }}</span>
+                <div class="baris-meta-aksi">
+                    <div class="meta-kuesioner" style="margin-top: 0;">
+                        <span>{{ jumlah_pertanyaan }} pertanyaan</span>
+                        <span>Estimasi minimal: {{ batas_waktu_minimum }} detik</span>
+                        <span>Pembuat: {{ kuesioner.owner.username }}</span>
+                    </div>
+                    {% if not adalah_pemilik %}
+                        {% if sudah_melapor %}
+                            <span class="lencana-dilaporkan">Sudah Anda laporkan</span>
+                        {% else %}
+                            <a href="{% url 'forms_app:laporkan_kuesioner' kuesioner.link_code %}" class="tombol-laporkan">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                                    <line x1="4" y1="22" x2="4" y2="15" />
+                                </svg>
+                                Laporkan
+                            </a>
+                        {% endif %}
+                    {% endif %}
                 </div>
             {% endif %}
         </header>
+
+        {% if messages %}
+            {% for pesan in messages %}
+                <div class="kotak-error-umum" role="status" style="background-color: #F5F5F4; border-color: var(--garis-batas); color: var(--teks-judul);">
+                    {{ pesan }}
+                </div>
+            {% endfor %}
+        {% endif %}
 
         {% if status_akses == 'tutup' %}
             <section class="kotak-status">
                 <h2>Kuesioner Tidak Tersedia</h2>
                 <p>Kuesioner ini sudah ditutup atau melewati batas waktu pengisian.</p>
             </section>
+        {% elif status_akses == 'diblokir' %}
+            <section class="kotak-status">
+                <h2>Akun Diblokir</h2>
+                <p>Akun Anda sedang diblokir oleh admin sehingga tidak dapat mengisi kuesioner.</p>
+            </section>
+        {% elif status_akses == 'milik_sendiri' %}
+            <section class="kotak-status">
+                <h2>Tidak Dapat Mengisi Kuesioner Sendiri</h2>
+                <p>Pembuat kuesioner tidak diperbolehkan mengisi kuesionernya sendiri. Gunakan halaman pratinjau untuk memeriksa tampilan pertanyaan.</p>
+                <div class="grup-tombol" style="margin-top: 20px;">
+                    <a href="{% url 'forms_app:questionnaire_preview' kuesioner.pk %}" class="tombol-utama">Buka Pratinjau</a>
+                    <a href="{% url 'forms_app:questionnaire_list' %}" class="tombol-sekunder">Daftar Kuesioner Saya</a>
+                </div>
+            </section>
         {% elif status_akses == 'wajib_login' %}
             <section class="kotak-status">
                 <h2>Login Diperlukan</h2>
                 <p>Pembuat kuesioner ini mewajibkan responden untuk masuk ke akun terlebih dahulu sebelum mengisi.</p>
+                <div class="grup-tombol" style="margin-top: 20px;">
+                    <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}" class="tombol-utama">Masuk ke Akun</a>
+                </div>
             </section>
         {% elif status_akses == 'sudah_mengisi' %}
             <section class="kotak-status">
                 <h2>Respons Sudah Tercatat</h2>
                 <p>Anda sudah pernah mengisi kuesioner ini sebelumnya. Setiap responden hanya dapat mengirim satu respons.</p>
+            </section>
+        {% elif status_akses == 'dibatalkan' %}
+            <section class="kotak-status">
+                <h2>Pengisian Dibatalkan</h2>
+                <p>Sesi pengisian Anda untuk kuesioner ini telah dibatalkan dan tidak ada jawaban yang disimpan.</p>
+                <div class="grup-tombol" style="margin-top: 20px;">
+                    <a href="{% url 'forms_app:isi_kuesioner' kuesioner.link_code %}" class="tombol-utama">Mulai Isi Ulang</a>
+                    {% if request.user.is_authenticated %}
+                        <a href="{% url 'accounts:dasbor' %}" class="tombol-sekunder">Ke Dasbor</a>
+                    {% endif %}
+                </div>
+            </section>
+        {% elif status_akses == 'konflik_sesi' %}
+            <section class="kotak-status" role="alert">
+                <h2>Sesi Pengisian Lain Masih Aktif</h2>
+                <p>Anda hanya dapat menjalankan <strong>satu sesi pengisian aktif</strong> dalam satu waktu.</p>
+                <div class="kotak-peringatan">
+                    Sesi aktif saat ini: <strong>{{ kuesioner_aktif_lain.title }}</strong>.
+                    Jika Anda melanjutkan kuesioner ini, sesi sebelumnya akan dibatalkan dan seluruh isian yang belum dikirim tidak akan disimpan.
+                </div>
+                <form method="post" class="grup-tombol">
+                    {% csrf_token %}
+                    <input type="hidden" name="aksi_sesi" value="ganti_sesi">
+                    <button type="submit" class="tombol-utama">Lanjutkan Kuesioner Ini</button>
+                    <a href="{% url 'forms_app:isi_kuesioner' kuesioner_aktif_lain.link_code %}" class="tombol-sekunder">
+                        Kembali ke Kuesioner Sebelumnya
+                    </a>
+                </form>
             </section>
         {% else %}
             <div id="bilahTimer" class="bilah-timer {% if sisa_detik > 0 %}sedang-menunggu{% else %}siap-kirim{% endif %}">
@@ -330,7 +548,11 @@
                         <section class="kartu-pertanyaan {% if baris.error %}ada-kesalahan{% endif %}">
                             <label class="judul-pertanyaan" for="id_pertanyaan_{{ p.id }}">
                                 {{ p.order }}. {{ p.text }}
-                                {% if p.is_required %}<span class="tanda-wajib" title="Wajib diisi">*</span>{% endif %}
+                                {% if p.is_required %}
+                                    <span class="tanda-wajib" title="Wajib diisi">*</span>
+                                {% else %}
+                                    <span class="label-opsional">(Opsional)</span>
+                                {% endif %}
                             </label>
 
                             {% if p.question_type == 'short_text' %}
@@ -339,6 +561,7 @@
                                     id="id_pertanyaan_{{ p.id }}"
                                     name="pertanyaan_{{ p.id }}"
                                     value="{{ baris.nilai }}"
+                                    maxlength="200"
                                     placeholder="Tulis jawaban singkat Anda..."
                                 >
                             {% elif p.question_type == 'long_text' %}
@@ -346,6 +569,7 @@
                                     id="id_pertanyaan_{{ p.id }}"
                                     name="pertanyaan_{{ p.id }}"
                                     rows="4"
+                                    maxlength="1000"
                                     placeholder="Tulis jawaban lengkap Anda..."
                                 >{{ baris.nilai }}</textarea>
                             {% elif p.question_type == 'single_choice' %}
@@ -412,12 +636,42 @@
                         {% if kuesioner.show_respondent_username and request.user.is_authenticated %}
                             Username Anda ({{ request.user.username }}) akan terlihat oleh pembuat kuesioner.
                         {% else %}
-                            Identitas jawaban dijaga sesuai pengaturan privasi kuesioner.
+                            Username Anda tidak ditampilkan kepada pembuat kuesioner.
                         {% endif %}
                     </span>
-                    <button type="submit" class="tombol-utama">Kirim Jawaban</button>
+                    <div class="grup-tombol">
+                        <button
+                            type="submit"
+                            name="aksi_sesi"
+                            value="batal_sesi"
+                            class="tombol-sekunder"
+                            id="tombolBatalSesi"
+                            formnovalidate
+                        >
+                            Batal
+                        </button>
+                        <button type="submit" class="tombol-utama" id="tombolKirimJawaban">
+                            Kirim Jawaban
+                        </button>
+                    </div>
                 </div>
             </form>
+
+            <div id="modalTerlaluCepat" class="lapisan-modal" role="dialog" aria-modal="true" aria-labelledby="judulModalCepat">
+                <div class="kotak-modal">
+                    <h3 id="judulModalCepat">Mengisi Terlalu Cepat</h3>
+                    <p>
+                        Sisa waktu minimum agar pengisian bernilai poin:
+                        <strong id="sisaDetikModal">{{ sisa_detik }} detik</strong>.
+                        Jika dikirim sekarang, jawaban Anda tetap tersimpan dengan label
+                        <em>dikirim terlalu cepat</em>, tetapi menghasilkan 0 poin.
+                    </p>
+                    <div class="grup-tombol">
+                        <button type="button" class="tombol-utama" id="tombolTungguTimer">Tunggu Sampai Siap</button>
+                        <button type="button" class="tombol-sekunder" id="tombolKirimTanpaPoin">Kirim Sekarang Tanpa Poin</button>
+                    </div>
+                </div>
+            </div>
         {% endif %}
     </main>
 
@@ -427,19 +681,26 @@
         const elemenAngkaTimer = document.getElementById('angkaTimer');
         const elemenBilahTimer = document.getElementById('bilahTimer');
         const elemenStatusTeks = document.getElementById('statusTimerTeks');
+        const elemenSisaModal = document.getElementById('sisaDetikModal');
+        const modalTerlaluCepat = document.getElementById('modalTerlaluCepat');
+        const tombolTungguTimer = document.getElementById('tombolTungguTimer');
+        const tombolKirimTanpaPoin = document.getElementById('tombolKirimTanpaPoin');
         const formPengisian = document.getElementById('formPengisianKuesioner');
 
         let sisaDetik = parseInt(elemenAngkaTimer.dataset.sisaDetik || '0', 10);
+        let izinkanKirimCepat = false;
 
         function perbaruiTampilanTimer() {
             if (sisaDetik <= 0) {
                 elemenAngkaTimer.textContent = 'Siap';
+                elemenSisaModal.textContent = '0 detik (sudah siap)';
                 elemenBilahTimer.classList.remove('sedang-menunggu');
                 elemenBilahTimer.classList.add('siap-kirim');
                 elemenStatusTeks.textContent = 'Waktu minimum pengisian sudah terpenuhi. Anda dapat mengirim respons.';
                 return;
             }
             elemenAngkaTimer.textContent = sisaDetik + ' detik';
+            elemenSisaModal.textContent = sisaDetik + ' detik';
         }
 
         if (sisaDetik > 0) {
@@ -452,17 +713,29 @@
             }, 1000);
         }
 
-        // Tampilkan konfirmasi jika pengguna mencoba mengirim sebelum waktu minimum selesai
+        // Tampilkan modal peringatan saat pengguna mengirim sebelum waktu minimum selesai
         formPengisian.addEventListener('submit', function (event) {
-            if (sisaDetik > 0) {
-                const lanjutKirim = confirm(
-                    'Pengisian masih terlalu cepat (sisa ' + sisaDetik + ' detik). ' +
-                    'Jika dikirim sekarang, respons tetap tersimpan tetapi Anda tidak mendapat poin. Lanjutkan?'
-                );
-                if (!lanjutKirim) {
-                    event.preventDefault();
-                }
+            const tombolPemicu = event.submitter;
+            if (tombolPemicu && tombolPemicu.value === 'batal_sesi') {
+                return;
             }
+
+            if (sisaDetik > 0 && !izinkanKirimCepat) {
+                event.preventDefault();
+                perbaruiTampilanTimer();
+                modalTerlaluCepat.classList.add('terbuka');
+                tombolTungguTimer.focus();
+            }
+        });
+
+        tombolTungguTimer.addEventListener('click', function () {
+            modalTerlaluCepat.classList.remove('terbuka');
+        });
+
+        tombolKirimTanpaPoin.addEventListener('click', function () {
+            izinkanKirimCepat = true;
+            modalTerlaluCepat.classList.remove('terbuka');
+            formPengisian.submit();
         });
     </script>
     {% endif %}

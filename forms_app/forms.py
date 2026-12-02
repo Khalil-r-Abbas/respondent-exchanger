@@ -3,7 +3,7 @@ import json
 from django import forms
 from django.core import signing
 
-from .models import Question, Questionnaire
+from .models import Question, Questionnaire, Report
 
 
 CHOICE_TYPES = {
@@ -215,3 +215,25 @@ class PublishQuestionnaireForm(forms.Form):
         required=True,
         label='Saya memahami kuesioner tidak dapat diubah setelah diterbitkan.',
     )
+
+
+class FormulirLaporanKuesioner(forms.ModelForm):
+    """Formulir pelaporan kuesioner oleh pengguna terverifikasi."""
+
+    class Meta:
+        model = Report
+        fields = ('reason', 'note')
+        labels = {
+            'reason': 'Alasan pelaporan',
+            'note': 'Catatan tambahan (opsional)',
+        }
+        widgets = {
+            'reason': forms.Select(),
+            'note': forms.Textarea(
+                attrs={
+                    'rows': 4,
+                    'maxlength': 1000,
+                    'placeholder': 'Jelaskan bagian yang bermasalah atau melanggar ketentuan...',
+                }
+            ),
+        }

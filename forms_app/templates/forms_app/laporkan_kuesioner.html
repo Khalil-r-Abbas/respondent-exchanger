@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporkan Kuesioner — {{ kuesioner.title }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-halaman: #FAF8F5;
+            --bg-permukaan: #FFFFFF;
+            --warna-utama: #1B4332;
+            --warna-utama-hover: #143325;
+            --warna-aksen: #C2410C;
+            --warna-aksen-hover: #9A3412;
+            --teks-judul: #1C1917;
+            --teks-isi: #44403C;
+            --teks-redup: #78716C;
+            --garis-batas: #E7E5E4;
+            --merah-error: #B91C1C;
+            --merah-error-bg: #FEF2F2;
+            --merah-error-border: #FECACA;
+            --sukses-bg: #ECFDF5;
+            --sukses-border: #A7F3D0;
+            --peringatan-bg: #FFF7ED;
+            --peringatan-border: #FDBA74;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-halaman);
+            color: var(--teks-isi);
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.6;
+        }
+
+        .wadah-utama {
+            max-width: 680px;
+            margin: 0 auto;
+            padding: 36px 20px 64px;
+        }
+
+        .tautan-kembali {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--warna-utama);
+            text-decoration: none;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 18px;
+        }
+
+        .tautan-kembali:hover,
+        .tautan-kembali:focus-visible {
+            text-decoration: underline;
+            outline: none;
+        }
+
+        .kartu-laporan {
+            background-color: var(--bg-permukaan);
+            border: 1px solid var(--garis-batas);
+            border-radius: 16px;
+            padding: 28px;
+        }
+
+        .tajuk-kartu {
+            border-bottom: 1px solid var(--garis-batas);
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+        }
+
+        .label-kecil {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--warna-aksen);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 6px;
+        }
+
+        h1 {
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-weight: 400;
+            font-size: 2rem;
+            line-height: 1.15;
+            color: var(--teks-judul);
+            margin: 0 0 8px;
+        }
+
+        .meta-ringkas {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--teks-redup);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .kotak-pesan {
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 0.92rem;
+            margin-bottom: 18px;
+            border: 1px solid transparent;
+        }
+
+        .kotak-sukses {
+            background-color: var(--sukses-bg);
+            border-color: var(--sukses-border);
+            color: var(--warna-utama);
+        }
+
+        .kotak-peringatan {
+            background-color: var(--peringatan-bg);
+            border-color: var(--peringatan-border);
+            color: #9A3412;
+        }
+
+        .kotak-error {
+            background-color: var(--merah-error-bg);
+            border-color: var(--merah-error-border);
+            color: var(--merah-error);
+        }
+
+        .kotak-info {
+            background-color: #F5F5F4;
+            border-color: var(--garis-batas);
+            color: var(--teks-isi);
+        }
+
+        .grup-input {
+            margin-bottom: 18px;
+        }
+
+        .grup-input label {
+            display: block;
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--teks-judul);
+            margin-bottom: 6px;
+        }
+
+        .grup-input select,
+        .grup-input textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #D6D3D1;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            color: var(--teks-judul);
+            background-color: #FFFFFF;
+        }
+
+        .grup-input select:focus,
+        .grup-input textarea:focus {
+            outline: 2px solid var(--warna-utama);
+            outline-offset: 1px;
+            border-color: var(--warna-utama);
+        }
+
+        .error-field {
+            margin: 6px 0 0;
+            color: var(--merah-error);
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .info-aturan {
+            font-size: 0.86rem;
+            color: var(--teks-redup);
+            margin: 0 0 20px;
+        }
+
+        .baris-tombol {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .tombol-laporan {
+            background-color: var(--warna-aksen);
+            color: #FFFFFF;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.94rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .tombol-laporan:hover,
+        .tombol-laporan:focus-visible {
+            background-color: var(--warna-aksen-hover);
+            outline: 2px solid var(--warna-utama);
+            outline-offset: 2px;
+        }
+
+        .tombol-sekunder {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid #D6D3D1;
+            background-color: transparent;
+            color: var(--teks-judul);
+            text-decoration: none;
+            font-size: 0.92rem;
+            font-weight: 600;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .tombol-sekunder:hover,
+        .tombol-sekunder:focus-visible {
+            background-color: #F5F5F4;
+            border-color: #A8A29E;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+    <main class="wadah-utama">
+        <a href="{% url 'forms_app:isi_kuesioner' kuesioner.link_code %}" class="tautan-kembali">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            Kembali ke kuesioner
+        </a>
+
+        {% if messages %}
+            {% for pesan in messages %}
+                <div class="kotak-pesan {% if pesan.tags == 'error' %}kotak-error{% elif pesan.tags == 'success' %}kotak-sukses{% elif pesan.tags == 'warning' %}kotak-peringatan{% else %}kotak-info{% endif %}">
+                    {{ pesan }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <section class="kartu-laporan">
+            <header class="tajuk-kartu">
+                <span class="label-kecil">Pelaporan Moderasi</span>
+                <h1>{{ kuesioner.title }}</h1>
+                <p class="meta-ringkas">
+                    Pembuat: {{ kuesioner.owner.username }} · Kode: {{ kuesioner.link_code }}
+                </p>
+            </header>
+
+            {% if adalah_pemilik %}
+                <div class="kotak-pesan kotak-peringatan">
+                    Anda adalah pembuat kuesioner ini sehingga tidak dapat mengirimkan laporan terhadap kuesioner milik sendiri.
+                </div>
+                <div class="baris-tombol">
+                    <a href="{% url 'forms_app:questionnaire_list' %}" class="tombol-sekunder">Ke Daftar Kuesioner</a>
+                </div>
+            {% elif sudah_melapor %}
+                <div class="kotak-pesan kotak-info">
+                    Laporan Anda untuk kuesioner ini sudah tercatat. Setiap akun terverifikasi hanya dapat mengirim satu laporan per kuesioner.
+                </div>
+                <div class="baris-tombol">
+                    <a href="{% url 'forms_app:isi_kuesioner' kuesioner.link_code %}" class="tombol-sekunder">Kembali</a>
+                </div>
+            {% elif not kuesioner_tersedia_dilaporkan %}
+                <div class="kotak-pesan kotak-info">
+                    Kuesioner ini sedang tidak aktif atau sudah disembunyikan untuk ditinjau oleh admin.
+                </div>
+                <div class="baris-tombol">
+                    <a href="{% url 'forms_app:isi_kuesioner' kuesioner.link_code %}" class="tombol-sekunder">Kembali</a>
+                </div>
+            {% else %}
+                <p class="info-aturan">
+                    Setiap akun terverifikasi dapat mengirim satu laporan. Kuesioner yang dilaporkan oleh minimal {{ batas_pelapor }} pelapor berbeda akan disembunyikan otomatis sampai ditinjau oleh admin.
+                </p>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <div class="grup-input">
+                        <label for="{{ formulir_laporan.reason.id_for_label }}">{{ formulir_laporan.reason.label }}</label>
+                        {{ formulir_laporan.reason }}
+                        {% if formulir_laporan.reason.errors %}
+                            <p class="error-field">{{ formulir_laporan.reason.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="grup-input">
+                        <label for="{{ formulir_laporan.note.id_for_label }}">{{ formulir_laporan.note.label }}</label>
+                        {{ formulir_laporan.note }}
+                        {% if formulir_laporan.note.errors %}
+                            <p class="error-field">{{ formulir_laporan.note.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="baris-tombol">
+                        <a href="{% url 'forms_app:isi_kuesioner' kuesioner.link_code %}" class="tombol-sekunder">Batal</a>
+                        <button type="submit" class="tombol-laporan">Kirim Laporan</button>
+                    </div>
+                </form>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

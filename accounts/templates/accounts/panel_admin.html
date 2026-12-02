@@ -6,7 +6,7 @@
 <style>
     .kisi-stat {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 14px;
         margin: 20px 0 28px;
     }
@@ -18,8 +18,15 @@
         background-color: #FAF8F5;
     }
 
+    .bagian-panel {
+        margin-top: 32px;
+        padding-top: 24px;
+        border-top: 1px solid var(--garis-batas);
+    }
+
     .tabel-bungkus {
         overflow-x: auto;
+        margin-top: 12px;
     }
 
     table {
@@ -32,7 +39,7 @@
         text-align: left;
         padding: 10px 12px;
         border-bottom: 1px solid var(--garis-batas);
-        white-space: nowrap;
+        vertical-align: top;
     }
 
     th {
@@ -41,6 +48,110 @@
         font-size: 12px;
         text-transform: uppercase;
         letter-spacing: 0.04em;
+        white-space: nowrap;
+    }
+
+    .daftar-moderasi {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        margin-top: 14px;
+    }
+
+    .item-moderasi {
+        border: 1px solid var(--garis-batas);
+        border-radius: 12px;
+        padding: 18px;
+        background-color: #FAF8F5;
+    }
+
+    .kepala-moderasi {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
+
+    .meta-moderasi {
+        font-size: 13px;
+        color: var(--teks-redup);
+        margin-top: 4px;
+    }
+
+    .daftar-pelapor {
+        margin: 0 0 14px;
+        padding: 0;
+        list-style: none;
+        border-top: 1px solid var(--garis-batas);
+    }
+
+    .daftar-pelapor li {
+        padding: 8px 0;
+        border-bottom: 1px solid var(--garis-batas);
+        font-size: 13px;
+    }
+
+    .form-aksi-moderasi {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .input-catatan-audit {
+        flex: 1 1 240px;
+        padding: 8px 11px;
+        font-family: inherit;
+        font-size: 13px;
+        color: var(--teks-judul);
+        background-color: #FFFFFF;
+        border: 1px solid #D6D3D1;
+        border-radius: 8px;
+    }
+
+    .input-catatan-audit:focus {
+        outline: none;
+        border-color: var(--warna-utama);
+        box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.12);
+    }
+
+    .tombol-kecil {
+        padding: 7px 12px;
+        font-size: 13px;
+        border-radius: 8px;
+    }
+
+    .tombol-bahaya-halus {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px 12px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--merah-error);
+        background-color: var(--merah-error-bg);
+        border: 1px solid var(--merah-error-border);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+
+    .tombol-bahaya-halus:hover,
+    .tombol-bahaya-halus:focus-visible {
+        background-color: #FEE2E2;
+        outline: none;
+    }
+
+    .kotak-kosong {
+        padding: 16px;
+        border: 1px dashed var(--garis-batas);
+        border-radius: 12px;
+        color: var(--teks-redup);
+        font-size: 14px;
+        margin-top: 12px;
     }
 </style>
 {% endblock %}
@@ -49,10 +160,10 @@
 <section class="kartu">
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
         <div>
-            <h1>Panel Admin Akun</h1>
-            <p class="subjudul" style="margin-bottom: 0;">Halaman ini hanya dapat diakses oleh pengguna dengan peran Admin.</p>
+            <h1>Panel Admin &amp; Moderasi</h1>
+            <p class="subjudul" style="margin-bottom: 0;">Kelola laporan kuesioner, pemulihan dengan catatan audit, serta pemblokiran akun aktif.</p>
         </div>
-        <a href="/admin/" class="tombol-utama">Buka Django Admin</a>
+        <a href="/admin/" class="tombol-sekunder">Buka Django Admin</a>
     </div>
 
     <div class="kisi-stat">
@@ -69,53 +180,195 @@
             <div class="angka-tabular" style="font-size: 24px; font-weight: 700; color: var(--merah-error);">{{ pengguna_diblokir }}</div>
         </div>
         <div class="kartu-stat">
+            <div style="font-size: 13px; color: var(--teks-redup);">Total Laporan</div>
+            <div class="angka-tabular" style="font-size: 24px; font-weight: 700; color: var(--warna-aksen);">{{ total_laporan }}</div>
+        </div>
+        <div class="kartu-stat">
+            <div style="font-size: 13px; color: var(--teks-redup);">Disembunyikan</div>
+            <div class="angka-tabular" style="font-size: 24px; font-weight: 700; color: var(--warna-aksen);">{{ kuesioner_disembunyikan }}</div>
+        </div>
+        <div class="kartu-stat">
             <div style="font-size: 13px; color: var(--teks-redup);">Jumlah Admin</div>
             <div class="angka-tabular" style="font-size: 24px; font-weight: 700; color: var(--teks-judul);">{{ total_admin }}</div>
         </div>
     </div>
 
-    <h2>10 Pengguna Terbaru</h2>
-    <div class="tabel-bungkus">
-        <table>
-            <thead>
-                <tr>
-                    <th>Username</th>
-                    <th>Email</th>
-                    <th>Peran</th>
-                    <th>Verifikasi</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for akun in daftar_pengguna_terbaru %}
-                    <tr>
-                        <td><strong>{{ akun.username }}</strong></td>
-                        <td>{{ akun.email }}</td>
-                        <td>
-                            {% if akun.is_staff or akun.is_superuser %}
-                                <span class="lencana lencana-hijau">Admin</span>
-                            {% else %}
-                                <span class="lencana lencana-netral">Pengguna</span>
+    <div class="bagian-panel" style="margin-top: 0; padding-top: 0; border-top: none;">
+        <h2>Antrean Moderasi Kuesioner Dilaporkan</h2>
+        <p style="margin: 0; font-size: 14px; color: var(--teks-redup);">
+            Kuesioner otomatis disembunyikan setelah menerima laporan dari {{ batas_pelapor }} pelapor berbeda. Pemulihan atau penghapusan akan dicatat di log audit.
+        </p>
+
+        {% if daftar_kuesioner_dilaporkan %}
+            <div class="daftar-moderasi">
+                {% for kuesioner in daftar_kuesioner_dilaporkan %}
+                    <article class="item-moderasi">
+                        <div class="kepala-moderasi">
+                            <div>
+                                <strong style="font-size: 16px; color: var(--teks-judul);">{{ kuesioner.title }}</strong>
+                                <div class="meta-moderasi angka-tabular">
+                                    Pembuat: <strong>{{ kuesioner.owner.username }}</strong> ·
+                                    Kode: <code>{{ kuesioner.link_code }}</code> ·
+                                    Pelapor berbeda: <strong>{{ kuesioner.jumlah_pelapor }} / {{ batas_pelapor }}</strong>
+                                </div>
+                            </div>
+                            <div>
+                                {% if kuesioner.status == 'published' %}
+                                    <span class="lencana lencana-hijau">Terbit</span>
+                                {% elif kuesioner.status == 'hidden' %}
+                                    <span class="lencana lencana-oranye">Disembunyikan</span>
+                                {% elif kuesioner.status == 'removed' %}
+                                    <span class="lencana lencana-merah">Dihapus Admin</span>
+                                {% else %}
+                                    <span class="lencana lencana-netral">{{ kuesioner.get_status_display }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if kuesioner.reports.all %}
+                            <ul class="daftar-pelapor">
+                                {% for laporan in kuesioner.reports.all %}
+                                    <li>
+                                        <strong>{{ laporan.reporter.username }}</strong>
+                                        — <span class="lencana lencana-netral">{{ laporan.get_reason_display }}</span>
+                                        {% if laporan.note %}
+                                            <span style="color: var(--teks-isi);">: {{ laporan.note }}</span>
+                                        {% endif %}
+                                        <span class="angka-tabular" style="color: var(--teks-redup); font-size: 12px;">({{ laporan.created_at|date:"d M Y H:i" }})</span>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+
+                        <form method="post" class="form-aksi-moderasi">
+                            {% csrf_token %}
+                            <input
+                                type="text"
+                                name="catatan_audit"
+                                class="input-catatan-audit"
+                                placeholder="Catatan audit admin (misal: Sudah ditinjau, konten aman)"
+                                maxlength="500"
+                            >
+                            {% if kuesioner.status == 'hidden' or kuesioner.status == 'removed' %}
+                                <button
+                                    type="submit"
+                                    formaction="{% url 'accounts:admin_pulihkan_kuesioner' kuesioner.pk %}"
+                                    class="tombol-utama tombol-kecil"
+                                >
+                                    Pulihkan Kuesioner
+                                </button>
                             {% endif %}
-                        </td>
-                        <td>
-                            {% if akun.email_verified %}
-                                <span class="lencana lencana-hijau">Terverifikasi</span>
-                            {% else %}
-                                <span class="lencana lencana-oranye">Belum</span>
+                            {% if kuesioner.status != 'removed' %}
+                                <button
+                                    type="submit"
+                                    formaction="{% url 'accounts:admin_hapus_kuesioner' kuesioner.pk %}"
+                                    class="tombol-bahaya-halus"
+                                >
+                                    Hapus (Admin)
+                                </button>
                             {% endif %}
-                        </td>
-                        <td>
-                            {% if akun.is_blocked %}
-                                <span class="lencana lencana-merah">Diblokir</span>
-                            {% else %}
-                                <span class="lencana lencana-hijau">Aktif</span>
-                            {% endif %}
-                        </td>
-                    </tr>
+                        </form>
+                    </article>
                 {% endfor %}
-            </tbody>
-        </table>
+            </div>
+        {% else %}
+            <div class="kotak-kosong">Belum ada kuesioner yang dilaporkan atau disembunyikan.</div>
+        {% endif %}
+    </div>
+
+    <div class="bagian-panel">
+        <h2>Daftar Pengguna &amp; Pemblokiran</h2>
+        <div class="tabel-bungkus">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Email</th>
+                        <th>Peran</th>
+                        <th>Verifikasi</th>
+                        <th>Status</th>
+                        <th>Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for akun in daftar_pengguna_terbaru %}
+                        <tr>
+                            <td><strong>{{ akun.username }}</strong></td>
+                            <td>{{ akun.email }}</td>
+                            <td>
+                                {% if akun.is_staff or akun.is_superuser %}
+                                    <span class="lencana lencana-hijau">Admin</span>
+                                {% else %}
+                                    <span class="lencana lencana-netral">Pengguna</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if akun.email_verified %}
+                                    <span class="lencana lencana-hijau">Terverifikasi</span>
+                                {% else %}
+                                    <span class="lencana lencana-oranye">Belum</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if akun.is_blocked %}
+                                    <span class="lencana lencana-merah">Diblokir</span>
+                                {% else %}
+                                    <span class="lencana lencana-hijau">Aktif</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if akun.pk != request.user.pk and not akun.is_superuser %}
+                                    <form method="post" action="{% url 'accounts:admin_ubah_blokir_pengguna' akun.pk %}" style="margin: 0; display: inline-flex; gap: 6px; align-items: center;">
+                                        {% csrf_token %}
+                                        {% if akun.is_blocked %}
+                                            <input type="hidden" name="tindakan" value="buka_blokir">
+                                            <button type="submit" class="tombol-sekunder tombol-kecil">Buka Blokir</button>
+                                        {% else %}
+                                            <input type="hidden" name="tindakan" value="blokir">
+                                            <button type="submit" class="tombol-bahaya-halus">Blokir Akun</button>
+                                        {% endif %}
+                                    </form>
+                                {% else %}
+                                    <span style="color: var(--teks-redup); font-size: 12px;">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bagian-panel">
+        <h2>Catatan Audit Admin Terbaru</h2>
+        {% if daftar_log_audit %}
+            <div class="tabel-bungkus">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Waktu</th>
+                            <th>Admin</th>
+                            <th>Aksi</th>
+                            <th>Objek Target</th>
+                            <th>Catatan Audit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in daftar_log_audit %}
+                            <tr>
+                                <td class="angka-tabular" style="white-space: nowrap;">{{ log.created_at|date:"d M Y H:i" }}</td>
+                                <td>{% if log.admin %}{{ log.admin.username }}{% else %}<em>sistem</em>{% endif %}</td>
+                                <td><span class="lencana lencana-netral">{{ log.action }}</span></td>
+                                <td><code>{{ log.target_object }}</code></td>
+                                <td>{{ log.details }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="kotak-kosong">Belum ada catatan audit moderasi.</div>
+        {% endif %}
     </div>
 </section>
 {% endblock %}

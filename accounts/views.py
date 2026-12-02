@@ -6,7 +6,8 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
-from django.shortcuts import redirect, render
+from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -22,7 +23,15 @@ from accounts.utils import (
     reset_kegagalan_login,
     validasi_token_verifikasi_email,
 )
+from core.models import AdminAuditLog
 from core.points import compute_score
+from forms_app.models import Questionnaire, Report
+from forms_app.moderation import (
+    BATAS_PELAPOR_SEMBUNYIKAN,
+    hapus_kuesioner_oleh_admin,
+    pulihkan_kuesioner,
+    ubah_blokir_pengguna,
+)
 
 User = get_user_model()
 
@@ -265,12 +274,37 @@ def dasbor_pengguna(request):
 
 @wajib_admin
 def panel_admin(request):
-    """Menampilkan halaman ringkasan khusus peran Admin untuk moderasi akun."""
+    """Menampilkan halaman ringkasan khusus peran Admin untuk moderasi akun, laporan, dan audit."""
     total_pengguna = User.objects.count()
     pengguna_terverifikasi = User.objects.filter(email_verified=True).count()
     pengguna_diblokir = User.objects.filter(is_blocked=True).count()
     total_admin = User.objects.filter(is_staff=True).count()
-    daftar_pengguna_terbaru = User.objects.order_by('-date_joined')[:10]
+    total_laporan = Report.objects.count()
+    kuesioner_disembunyikan = Questionnaire.objects.filter(status=Questionnaire.Status.HIDDEN).count()
+    daftar_pengguna_terbaru = User.objects.order_by('-date_joined')[:20]
+
+    # Urutkan kuesioner berstatus disembunyikan lebih dulu agar segera ditinjau admin
+    daftar_kuesioner_dilaporkan = (
+        Questionnaire.objects.filter(
+            Q(reports__isnull=False)
+            | Q(status__in=[Questionnaire.Status.HIDDEN, Questionnaire.Status.REMOVED])
+        )
+        .select_related('owner')
+        .prefetch_related('reports__reporter')
+        .annotate(
+            jumlah_pelapor=Count('reports__reporter', distinct=True),
+            jumlah_laporan=Count('reports', distinct=True),
+            prioritas_hidden=Case(
+                When(status=Questionnaire.Status.HIDDEN, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            ),
+        )
+        .order_by('prioritas_hidden', '-jumlah_pelapor', '-id')
+        .distinct()
+    )
+
+    daftar_log_audit = AdminAuditLog.objects.select_related('admin')[:20]
 
     return render(
         request,
@@ -280,9 +314,93 @@ def panel_admin(request):
             'pengguna_terverifikasi': pengguna_terverifikasi,
             'pengguna_diblokir': pengguna_diblokir,
             'total_admin': total_admin,
+            'total_laporan': total_laporan,
+            'kuesioner_disembunyikan': kuesioner_disembunyikan,
             'daftar_pengguna_terbaru': daftar_pengguna_terbaru,
+            'daftar_kuesioner_dilaporkan': daftar_kuesioner_dilaporkan,
+            'daftar_log_audit': daftar_log_audit,
+            'batas_pelapor': BATAS_PELAPOR_SEMBUNYIKAN,
         },
     )
+
+
+@require_POST
+@wajib_admin
+def pulihkan_kuesioner_admin(request, pk):
+    """Memulihkan kuesioner yang disembunyikan/dihapus dengan catatan audit admin."""
+    kuesioner = get_object_or_404(Questionnaire, pk=pk)
+    catatan_audit = request.POST.get('catatan_audit', '').strip()
+
+    if kuesioner.status == Questionnaire.Status.PUBLISHED:
+        messages.info(request, f'Kuesioner "{kuesioner.title}" sudah berstatus Terbit.')
+        return redirect('accounts:panel_admin')
+
+    if kuesioner.status == Questionnaire.Status.DRAFT:
+        messages.warning(request, 'Kuesioner berstatus Draf tidak dapat dipulihkan ke Terbit oleh admin.')
+        return redirect('accounts:panel_admin')
+
+    pulihkan_kuesioner(kuesioner, request.user, catatan_audit)
+    if kuesioner.is_expired:
+        messages.success(
+            request,
+            f'Kuesioner "{kuesioner.title}" dipulihkan dan dicatat di log audit (masa berlaku sudah kedaluwarsa).',
+        )
+    else:
+        messages.success(
+            request,
+            f'Kuesioner "{kuesioner.title}" berhasil dipulihkan ke status Terbit dan tampil kembali.',
+        )
+    return redirect('accounts:panel_admin')
+
+
+@require_POST
+@wajib_admin
+def hapus_kuesioner_admin(request, pk):
+    """Menandai kuesioner sebagai dihapus oleh admin beserta catatan audit."""
+    kuesioner = get_object_or_404(Questionnaire, pk=pk)
+    catatan_audit = request.POST.get('catatan_audit', '').strip()
+
+    if kuesioner.status == Questionnaire.Status.REMOVED:
+        messages.info(request, f'Kuesioner "{kuesioner.title}" sudah berstatus Dihapus Admin.')
+        return redirect('accounts:panel_admin')
+
+    hapus_kuesioner_oleh_admin(kuesioner, request.user, catatan_audit)
+    messages.success(request, f'Kuesioner "{kuesioner.title}" ditandai dihapus dan dicatat di log audit.')
+    return redirect('accounts:panel_admin')
+
+
+@require_POST
+@wajib_admin
+def ubah_status_blokir_pengguna(request, pk):
+    """Memblokir atau membuka blokir akun pengguna dari panel admin dengan catatan audit."""
+    target_pengguna = get_object_or_404(User, pk=pk)
+    catatan_audit = request.POST.get('catatan_audit', '').strip()
+
+    if target_pengguna.pk == request.user.pk:
+        messages.error(request, 'Anda tidak dapat memblokir akun sendiri.')
+        return redirect('accounts:panel_admin')
+
+    if target_pengguna.is_superuser:
+        messages.error(request, 'Akun superuser tidak dapat diblokir dari panel ini.')
+        return redirect('accounts:panel_admin')
+
+    tindakan = request.POST.get('tindakan', '').strip()
+    if tindakan == 'blokir':
+        status_blokir = True
+    elif tindakan == 'buka_blokir':
+        status_blokir = False
+    else:
+        status_blokir = not target_pengguna.is_blocked
+
+    ubah_blokir_pengguna(target_pengguna, request.user, status_blokir, catatan_audit)
+    if status_blokir:
+        messages.success(
+            request,
+            f'Akun "{target_pengguna.username}" telah diblokir dan tidak dapat menerbitkan atau mengisi kuesioner.',
+        )
+    else:
+        messages.success(request, f'Blokir akun "{target_pengguna.username}" telah dibuka.')
+    return redirect('accounts:panel_admin')
 
 
 def tabel_hak_akses(request):

@@ -1,0 +1,20 @@
+{% extends "accounts/base_akun.html" %}
+
+{% block judul_halaman %}Akun Diblokir{% endblock %}
+
+{% block konten %}
+<div class="wadah-sempit">
+    <section class="kartu">
+        <h1>Akun Anda Diblokir</h1>
+        <p class="subjudul">Sesi aktif Anda telah dihentikan karena akun ini diblokir oleh admin.</p>
+
+        <div class="kotak-pesan kotak-error" role="alert">
+            Anda tidak dapat menerbitkan kuesioner, mengisi kuesioner, maupun mengakses fitur akun selama status blokir masih aktif.
+        </div>
+
+        <div class="baris-aksi">
+            <a href="{% url 'accounts:login' %}" class="tombol-sekunder">Kembali ke Halaman Masuk</a>
+        </div>
+    </section>
+</div>
+{% endblock %}
