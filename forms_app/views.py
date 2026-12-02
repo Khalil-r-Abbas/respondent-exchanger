@@ -5,17 +5,19 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model, login
+from django.contrib.auth import get_user_model, login, logout
 from django.conf import settings
 from django.core import signing
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Count
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST, require_safe, require_http_methods
 
+from accounts.permissions import wajib_pengguna
 from core.points import (
     catat_poin_ke_buku_besar,
     compute_score,
@@ -25,9 +27,10 @@ from core.points import (
 
 from .forms import (
     FORMAT_CADANGAN, VERSI_CADANGAN, FormulirImporKuesioner,
-    QuestionnaireBuilderForm, PublishQuestionnaireForm,
+    FormulirLaporanKuesioner, QuestionnaireBuilderForm, PublishQuestionnaireForm,
 )
-from .models import Answer, Question, Questionnaire, Response, SubmissionSession
+from .models import Answer, Question, Questionnaire, Report, Response, SubmissionSession
+from .moderation import BATAS_PELAPOR_SEMBUNYIKAN, buat_laporan_kuesioner
 
 
 MAX_DRAFTS = 6
@@ -59,6 +62,10 @@ def dev_login_required(view_func):
                 user.save(update_fields=fields_to_update)
             login(request, user, backend='django.contrib.auth.backends.ModelBackend')
         if request.user.is_authenticated:
+            # Tolak akses jika akun pengguna sudah diblokir admin saat sesi aktif
+            if getattr(request.user, 'is_blocked', False):
+                logout(request)
+                raise PermissionDenied('Akun Anda telah diblokir oleh admin.')
             return view_func(request, *args, **kwargs)
         return login_required(view_func)(request, *args, **kwargs)
 
@@ -310,6 +317,18 @@ def questionnaire_delete(request, pk):
     return redirect('forms_app:questionnaire_list')
 
 
+def _status_pelaporan_pengguna(kuesioner, pengguna):
+    """Periksa apakah pengguna adalah pemilik atau sudah pernah melaporkan kuesioner."""
+    if pengguna is None or not getattr(pengguna, 'is_authenticated', False):
+        return False, False
+    adalah_pemilik = kuesioner.owner_id == pengguna.id
+    sudah_melapor = Report.objects.filter(
+        questionnaire=kuesioner,
+        reporter=pengguna,
+    ).exists()
+    return adalah_pemilik, sudah_melapor
+
+
 def public_questionnaire(request, link_code):
     questionnaire = get_object_or_404(
         Questionnaire.objects.prefetch_related('questions'),
@@ -317,10 +336,13 @@ def public_questionnaire(request, link_code):
     )
     if not questionnaire.is_open:
         return render(request, 'forms_app/questionnaire_closed.html', {'questionnaire': questionnaire})
+    adalah_pemilik, sudah_melapor = _status_pelaporan_pengguna(questionnaire, request.user)
     return render(request, 'forms_app/questionnaire_preview.html', {
         'questionnaire': questionnaire,
         'preview': False,
         'minimum_seconds': questionnaire.questions.count() * questionnaire.seconds_per_question,
+        'adalah_pemilik': adalah_pemilik,
+        'sudah_melapor': sudah_melapor,
     })
 NAMA_SESSION_ANONIM = 'kunci_anonim_responden'
 TAMBAHAN_DETIK_TIDAK_AKTIF_SESI = 600
@@ -554,7 +576,13 @@ def _validasi_semua_jawaban(daftar_pertanyaan, data_post):
 
 def isi_kuesioner(request, link_code):
     """Menampilkan halaman pengisian kuesioner dan memproses pengiriman respons."""
+    # Lapis pengaman tambahan bila pengguna diblokir saat sesi masih aktif
+    if request.user.is_authenticated and getattr(request.user, 'is_blocked', False):
+        logout(request)
+        raise PermissionDenied('Akun Anda telah diblokir oleh admin.')
+
     kuesioner = get_object_or_404(Questionnaire, link_code=link_code)
+    adalah_pemilik, sudah_melapor = _status_pelaporan_pengguna(kuesioner, request.user)
 
     # Pastikan kuesioner masih berstatus terbit dan belum kedaluwarsa
     if not kuesioner.is_open:
@@ -564,6 +592,8 @@ def isi_kuesioner(request, link_code):
             {
                 'kuesioner': kuesioner,
                 'status_akses': 'tutup',
+                'adalah_pemilik': adalah_pemilik,
+                'sudah_melapor': sudah_melapor,
             },
         )
 
@@ -599,6 +629,8 @@ def isi_kuesioner(request, link_code):
             {
                 'kuesioner': kuesioner,
                 'status_akses': 'wajib_login',
+                'adalah_pemilik': adalah_pemilik,
+                'sudah_melapor': sudah_melapor,
             },
         )
 
@@ -614,6 +646,8 @@ def isi_kuesioner(request, link_code):
             {
                 'kuesioner': kuesioner,
                 'status_akses': 'sudah_mengisi',
+                'adalah_pemilik': adalah_pemilik,
+                'sudah_melapor': sudah_melapor,
             },
         )
 
@@ -769,8 +803,87 @@ def isi_kuesioner(request, link_code):
         'batas_waktu_minimum': batas_waktu_minimum,
         'sisa_detik': sisa_detik,
         'ada_error': bool(daftar_error),
+        'adalah_pemilik': adalah_pemilik,
+        'sudah_melapor': sudah_melapor,
     }
     return render(request, 'forms_app/isi_kuesioner.html', context)
+
+
+@wajib_pengguna(perlu_verifikasi_email=True)
+@require_http_methods(['GET', 'POST'])
+def laporkan_kuesioner(request, link_code):
+    """Menampilkan dan memproses formulir pelaporan kuesioner oleh akun terverifikasi."""
+    kuesioner = get_object_or_404(Questionnaire, link_code=link_code)
+
+    # Tolak akses pelaporan untuk draf pribadi agar judul/tautan draf tidak bocor
+    if kuesioner.status == Questionnaire.Status.DRAFT:
+        raise Http404('Kuesioner tidak ditemukan.')
+
+    adalah_pemilik = kuesioner.owner_id == request.user.id
+    sudah_melapor = Report.objects.filter(
+        questionnaire=kuesioner,
+        reporter=request.user,
+    ).exists()
+    kuesioner_tersedia_dilaporkan = kuesioner.status == Questionnaire.Status.PUBLISHED
+
+    if request.method == 'POST':
+        if adalah_pemilik:
+            messages.error(request, 'Anda tidak dapat melaporkan kuesioner milik sendiri.')
+            return redirect('forms_app:laporkan_kuesioner', link_code=kuesioner.link_code)
+
+        if sudah_melapor:
+            messages.warning(
+                request,
+                'Anda sudah pernah melaporkan kuesioner ini. Setiap akun terverifikasi hanya dapat mengirim satu laporan per kuesioner.',
+            )
+            return redirect('forms_app:laporkan_kuesioner', link_code=kuesioner.link_code)
+
+        if not kuesioner_tersedia_dilaporkan:
+            messages.info(
+                request,
+                'Kuesioner ini sudah disembunyikan atau tidak lagi aktif untuk dilaporkan.',
+            )
+            return redirect('forms_app:laporkan_kuesioner', link_code=kuesioner.link_code)
+
+        formulir_laporan = FormulirLaporanKuesioner(request.POST)
+        if formulir_laporan.is_valid():
+            try:
+                _laporan_baru, disembunyikan_otomatis, _jumlah_pelapor = buat_laporan_kuesioner(
+                    kuesioner=kuesioner,
+                    pelapor=request.user,
+                    alasan=formulir_laporan.cleaned_data['reason'],
+                    catatan=formulir_laporan.cleaned_data['note'],
+                )
+            except IntegrityError:
+                messages.warning(
+                    request,
+                    'Anda sudah pernah melaporkan kuesioner ini. Setiap akun terverifikasi hanya dapat mengirim satu laporan per kuesioner.',
+                )
+                return redirect('forms_app:laporkan_kuesioner', link_code=kuesioner.link_code)
+
+            if disembunyikan_otomatis:
+                messages.success(
+                    request,
+                    'Laporan Anda telah dikirim. Kuesioner ini otomatis disembunyikan sementara menunggu peninjauan admin.',
+                )
+            else:
+                messages.success(
+                    request,
+                    'Laporan Anda berhasil dikirim dan akan ditinjau oleh admin.',
+                )
+            return redirect('forms_app:laporkan_kuesioner', link_code=kuesioner.link_code)
+    else:
+        formulir_laporan = FormulirLaporanKuesioner()
+
+    context = {
+        'kuesioner': kuesioner,
+        'formulir_laporan': formulir_laporan,
+        'adalah_pemilik': adalah_pemilik,
+        'sudah_melapor': sudah_melapor,
+        'kuesioner_tersedia_dilaporkan': kuesioner_tersedia_dilaporkan,
+        'batas_pelapor': BATAS_PELAPOR_SEMBUNYIKAN,
+    }
+    return render(request, 'forms_app/laporkan_kuesioner.html', context)
 
 
 def selesai_pengisian(request, link_code):
