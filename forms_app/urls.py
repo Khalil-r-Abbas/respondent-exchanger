@@ -6,6 +6,7 @@ from . import views
 app_name = 'forms_app'
 
 urlpatterns = [
+    path('', views.beranda_publik, name='beranda'),
     path('kuesioner/', views.questionnaire_list, name='questionnaire_list'),
     path('kuesioner/baru/', views.questionnaire_builder, name='questionnaire_new'),
     path('kuesioner/impor/', views.impor_kuesioner, name='impor_kuesioner'),

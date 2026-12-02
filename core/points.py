@@ -1,24 +1,62 @@
-from django.db.models import Sum
+from django.utils import timezone
 
 from core.models import PointLedger
 
+HARI_PER_PERIODE_PELURUHAN = 3
+FAKTOR_PELURUHAN = 0.5
+POIN_PER_SATU_BONUS_SEUMUR_HIDUP = 10
 
-def compute_score(pengguna):
-    """Hitung total skor poin aktif milik pengguna dari buku besar poin."""
-    # Pengguna anonim atau belum login tidak memiliki skor poin
+
+def hitung_rincian_skor(pengguna, waktu_sekarang=None):
+    """Hitung rincian skor pengguna: peluruhan tiap 3 hari dan bonus seumur hidup."""
     if pengguna is None or not getattr(pengguna, 'is_authenticated', False):
-        return 0
+        return {
+            'poin_terluruh': 0.0,
+            'total_poin_seumur_hidup': 0,
+            'bonus_seumur_hidup': 0,
+            'skor_akhir': 0,
+        }
 
-    # Jumlahkan hanya entri poin yang belum dicabut oleh admin
-    hasil_agregasi = PointLedger.objects.filter(
+    waktu_acuan = waktu_sekarang or timezone.now()
+
+    # Baca seluruh entri buku besar poin yang tidak dicabut oleh admin
+    daftar_entri = PointLedger.objects.filter(
         user=pengguna,
         is_revoked=False,
-    ).aggregate(total_poin=Sum('points'))
+    ).only('points', 'created_at')
 
-    total_poin = hasil_agregasi.get('total_poin')
-    if total_poin is None:
-        return 0
-    return int(total_poin)
+    poin_terluruh = 0.0
+    total_poin_seumur_hidup = 0
+
+    for entri in daftar_entri:
+        total_poin_seumur_hidup += entri.points
+
+        # Hitung jumlah periode 3 hari penuh sejak poin diperoleh
+        selisih_detik = max(0, (waktu_acuan - entri.created_at).total_seconds())
+        usia_hari = int(selisih_detik // 86400)
+        jumlah_periode = usia_hari // HARI_PER_PERIODE_PELURUHAN
+
+        bobot_peluruhan = FAKTOR_PELURUHAN ** jumlah_periode
+        poin_terluruh += entri.points * bobot_peluruhan
+
+    # Bonus seumur hidup: +1 skor permanen setiap kelipatan 10 poin sepanjang masa
+    bonus_seumur_hidup = total_poin_seumur_hidup // POIN_PER_SATU_BONUS_SEUMUR_HIDUP
+    skor_mentah = round(poin_terluruh + bonus_seumur_hidup, 2)
+
+    # Kembalikan integer jika nilainya bulat agar tetap rapi dan kompatibel
+    skor_akhir = int(skor_mentah) if skor_mentah.is_integer() else skor_mentah
+
+    return {
+        'poin_terluruh': round(poin_terluruh, 2),
+        'total_poin_seumur_hidup': total_poin_seumur_hidup,
+        'bonus_seumur_hidup': bonus_seumur_hidup,
+        'skor_akhir': skor_akhir,
+    }
+
+
+def compute_score(pengguna, waktu_sekarang=None):
+    """Hitung total skor poin aktif milik pengguna dari buku besar poin."""
+    return hitung_rincian_skor(pengguna, waktu_sekarang=waktu_sekarang)['skor_akhir']
 
 
 def tentukan_kelayakan_poin(
